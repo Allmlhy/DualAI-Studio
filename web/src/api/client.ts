@@ -253,10 +253,10 @@ function createTimedSignal(timeoutMs: number, externalSignal?: AbortSignal) {
   };
 }
 
-export async function fetchStudioState(signal?: AbortSignal): Promise<StudioState> {
+export async function fetchStudioState(signal?: AbortSignal, refresh = false): Promise<StudioState> {
   const timed = createTimedSignal(STATE_TIMEOUT_MS, signal);
   try {
-    const response = await fetch('/api/state', {
+    const response = await fetch(refresh ? '/api/state?refresh=1' : '/api/state', {
       method: 'GET',
       cache: 'no-store',
       headers: {

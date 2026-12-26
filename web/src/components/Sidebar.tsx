@@ -3,7 +3,7 @@ import {
   FolderGit2,
   GitBranch,
   History,
-  TerminalSquare,
+  LayoutDashboard,
   X,
 } from 'lucide-react';
 import type { NavView, Project } from '../types/studio';
@@ -84,23 +84,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="sidebar-section" aria-label="视图切换">
-          <div className="sidebar-section-label">工作台</div>
+          <div className="sidebar-section-label">导航</div>
           <div className="nav-list">
             <button
               type="button"
+              aria-current={activeView === 'console' ? 'page' : undefined}
               className={`nav-item${activeView === 'console' ? ' is-active' : ''}`}
               onClick={() => handleNav('console')}
             >
-              <TerminalSquare size={15} className="nav-icon" />
-              <span className="nav-label">控制台</span>
+              <LayoutDashboard size={18} className="nav-icon" />
+              <span className="nav-label">工作台</span>
             </button>
 
             <button
               type="button"
+              aria-current={activeView === 'workspaces' ? 'page' : undefined}
               className={`nav-item${activeView === 'workspaces' ? ' is-active' : ''}`}
               onClick={() => handleNav('workspaces')}
             >
-              <GitBranch size={15} className="nav-icon" />
+              <GitBranch size={18} className="nav-icon" />
               <span className="nav-label">工作区与 Git</span>
               {activeProjectIssueCount > 0 && (
                 <span className="nav-badge is-warn" title="当前项目存在未提交变更或工作区告警">
@@ -111,10 +113,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <button
               type="button"
+              aria-current={activeView === 'history' ? 'page' : undefined}
               className={`nav-item${activeView === 'history' ? ' is-active' : ''}`}
               onClick={() => handleNav('history')}
             >
-              <History size={15} className="nav-icon" />
+              <History size={18} className="nav-icon" />
               <span className="nav-label">任务历史</span>
               {taskCount > 0 && <span className="nav-badge">{taskCount}</span>}
             </button>
@@ -123,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="sidebar-section sidebar-projects">
           <div className="sidebar-section-header">
-            <span className="sidebar-section-label">已登记项目</span>
+            <span className="sidebar-section-label">本机项目</span>
             <span className="sidebar-count">{projects.length}</span>
           </div>
 
@@ -160,6 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     title={project.name}
                   >
                     <div className="project-item-top">
+                      <FolderGit2 size={16} />
                       <span className="project-item-name">{project.name}</span>
                       {busy && (
                         <span
@@ -170,9 +174,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                     <div className="project-item-meta">
                       {resolved.canDual ? (
-                        <span className="cap-pill is-dual">双区</span>
+                        <span className="cap-pill is-dual">双工作区</span>
                       ) : resolved.canSolo ? (
-                        <span className="cap-pill is-solo">单区</span>
+                        <span className="cap-pill is-solo">单工作区</span>
                       ) : (
                         <span className="cap-pill is-missing">无主区</span>
                       )}
@@ -199,13 +203,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
+        <svg className="sidebar-wave" viewBox="0 0 240 170" aria-hidden="true" fill="none">
+          <defs><linearGradient id="flow" x1="0" x2="1" y1="1" y2="0">
+            <stop stopColor="#7986ff"/><stop offset=".52" stopColor="#498aff"/><stop offset="1" stopColor="#46f5da"/>
+          </linearGradient></defs>
+          {Array.from({ length: 26 }, (_, i) =>
+            <path key={i} d={`M -12 ${46+i*3} C 71 ${-65+i*6}, 142 ${252-i*7}, 252 ${46+i*2}`}
+              stroke="url(#flow)" strokeWidth=".85" opacity={.7-i*.017} />)}
+        </svg>
         <div className="sidebar-footer">
           <div className="conn-row">
             <span className={`conn-dot is-${connState.dot}`} aria-hidden="true" />
             <span className="conn-label">{connState.label}</span>
           </div>
-          <div className="sync-row mono">
-            <span>每 10s 轮询</span>
+          <div className="sync-row">
+            <span>同步时间</span>
             <span aria-hidden="true">·</span>
             <span>{formatClockTime(lastSyncedAt)}</span>
           </div>

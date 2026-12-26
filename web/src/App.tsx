@@ -54,7 +54,7 @@ export const App: React.FC = () => {
 
   const [activeView, setActiveView] = useState<NavView>('console');
   const [prefs, setPrefs] = useState<StudioPreferences>(() => loadPreferences());
-  const [prompt, setPrompt] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [confirmation, setConfirmation] = useState<RequestBody | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<SubmitFeedback | null>(null);
@@ -85,6 +85,10 @@ export const App: React.FC = () => {
     () => pickDefaultProject(projects, prefs.projectId),
     [projects, prefs.projectId],
   );
+
+  const draftId = activeProject?.id ?? '';
+  const prompt = drafts[draftId] ?? '';
+  const setPrompt = (value: string) => setDrafts(prev => ({ ...prev, [draftId]: value }));
 
   const resolvedWorkspaces = useMemo(
     () => resolveProjectWorkspaces(activeProject),
@@ -194,6 +198,7 @@ export const App: React.FC = () => {
     (projectId: string) => {
       updatePrefs((prev) => ({ ...prev, projectId }));
       setFeedback(null);
+      setReuseNotice(null);
     },
     [updatePrefs],
   );
@@ -258,7 +263,7 @@ export const App: React.FC = () => {
           nextAgResolved && nextAgResolved.model ? nextAgResolved.selection : prev.antigravity,
       }));
 
-      setPrompt(task.prompt);
+      setDrafts(prev => ({ ...prev, [targetProject?.id ?? '']: task.prompt }));
       setFeedback(null);
       setReuseNotice(
         notes.length > 0
@@ -288,13 +293,20 @@ export const App: React.FC = () => {
           : resolvedAntigravity.selection,
     } : null;
 
-  const draftKey = JSON.stringify(draft);
+  const draftKey = confirmation ? JSON.stringify(draft) : '';
   React.useEffect(() => {
     if (confirmation && !isSubmitting && JSON.stringify(confirmation) !== draftKey) {
       setConfirmation(null);
       setFeedback({ type: 'error', message: '工作区或派单参数有变化，请核对后重新确认。' });
     }
   }, [confirmation, draftKey, isSubmitting]);
+
+  React.useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsMobileSidebarOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [isMobileSidebarOpen]);
 
   const handleConfirmSend = async () => {
     if (isSubmitting || !activeProject || !confirmation || JSON.stringify(confirmation) !== draftKey) return;
@@ -360,7 +372,6 @@ export const App: React.FC = () => {
         <TopBar
           activeView={activeView}
           activeProject={activeProject}
-          resolvedWorkspaces={resolvedWorkspaces}
           codexStatus={codexStatus}
           antigravityStatus={antigravityStatus}
           isRefreshing={isRefreshing}
@@ -439,7 +450,7 @@ export const App: React.FC = () => {
             <div className="console-grid">
               <div className="console-primary">
                 <TaskComposer
-                  online={isOnline}
+                  online={isOnline && !fetchError}
                   activeProject={activeProject}
                   resolvedWorkspaces={resolvedWorkspaces}
                   mode={effectiveMode}
@@ -500,18 +511,18 @@ export const App: React.FC = () => {
                       className="link-inline-btn"
                       onClick={() => setActiveView('history')}
                     >
-                      <span>全部历史 ({tasks.length})</span>
+                      <span>查看全部</span>
                       <ArrowRight size={12} />
                     </button>
                   </div>
 
                   {recentTasks.length === 0 ? (
                     <div className="recent-empty">
-                      <History size={15} />
+                      <History size={25} />
                       <span>
                         {recentScope === 'project' && activeProject && tasks.length > 0
                           ? `项目「${activeProject.name}」暂无任务记录，可切换“全部”查看其他项目历史。`
-                          : '尚无任务记录。在上方输入任务目标并确认后，可在此实时追踪主会话状态。'}
+                          : '还没有任务。发送后，进度和结果会显示在这里。'}
                       </span>
                     </div>
                   ) : (

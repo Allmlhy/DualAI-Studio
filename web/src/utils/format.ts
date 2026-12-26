@@ -22,7 +22,7 @@ export function formatRelativeTime(iso: string, nowMs = Date.now()): string {
 
   const diffSec = Math.floor((nowMs - ts) / 1000);
   if (diffSec < 0) return formatDateTime(iso);
-  if (diffSec < 45) return '刚刚';
+  if (diffSec < 60) return '刚刚';
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
   if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)} 小时前`;
 

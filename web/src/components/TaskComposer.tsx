@@ -4,7 +4,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Eraser,
-  GitCompare,
+  GitBranch,
+  CodeXml,
+  Bug,
+  ScanSearch,
+  Gauge,
   Info,
   RefreshCw,
   Send,
@@ -13,11 +17,18 @@ import {
   X,
 } from 'lucide-react';
 import type { Agent, Model, Project, Selection, Task, TaskMode } from '../types/studio';
-import { shortId, shortSha } from '../utils/format';
+import { shortId } from '../utils/format';
 import type { AgentStatusSummary, ResolvedProjectWorkspaces } from '../utils/workspace';
 import { AgentSelector } from './AgentSelector';
 import { CopyButton } from './CopyButton';
 import { StatusBadge } from './StatusBadge';
+
+const templates = [
+  { icon: CodeXml, name: '开发功能', text: '请实现以下功能，先核对项目结构，补充测试并验证结果。\n\n功能需求：' },
+  { icon: Bug, name: '修复问题', text: '请复现并修复以下问题，说明根因并添加回归测试。\n\n问题描述：' },
+  { icon: Gauge, name: '优化性能', text: '请测量关键操作的性能，定位瓶颈并优化，对比修改前后的实测数据。\n\n重点范围：' },
+  { icon: ScanSearch, name: '审查代码', text: '请只读审查当前项目，按严重程度列出问题、文件位置及修复建议，不改动文件。' },
+];
 
 export const PROMPT_MAX_LENGTH = 3000;
 
@@ -76,7 +87,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
   onRefreshState,
   onRequestSend,
 }) => {
-  const trimmedLength = prompt.trim().length;
+  const trimmedLength = Array.from(prompt.trim()).length;
   const isOverLimit = trimmedLength > PROMPT_MAX_LENGTH;
   const isEmpty = trimmedLength === 0;
 
@@ -110,7 +121,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
   const canSend = blockReason === null && !isSubmitting;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (!e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       if (canSend) {
         onRequestSend();
@@ -122,8 +133,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
     <section className="studio-card composer-card" aria-label="任务发送台">
       <div className="composer-header">
         <div className="composer-title-group">
-          <h1 className="card-title">任务发送台</h1>
-          {activeProject && <span className="composer-project-chip">{activeProject.name}</span>}
+          <h1 className="card-title">新建任务</h1>
         </div>
 
         <div className="mode-switch" role="radiogroup" aria-label="协作模式">
@@ -159,60 +169,6 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
         </div>
       </div>
 
-      {/* Compact routing bar showing exact target workspaces */}
-      <div className="routing-strip">
-        {!activeProject ? (
-          <span className="routing-muted">未选择项目，暂无目标工作区映射</span>
-        ) : !resolvedWorkspaces.canSolo ? (
-          <span className="routing-warn">
-            <AlertTriangle size={13} />
-            <span>该项目未检测到主工作区（main），无法发起任务</span>
-          </span>
-        ) : (
-          <>
-            <span className="routing-item">
-              <span className="routing-role is-codex">主区</span>
-              <span className="mono routing-branch">{resolvedWorkspaces.mainWorkspace?.branch || '—'}</span>
-              <span className="mono routing-sha">{shortSha(resolvedWorkspaces.mainWorkspace?.head)}</span>
-            </span>
-
-            {mode === 'dual' && resolvedWorkspaces.collabWorkspace ? (
-              <>
-                <span className="routing-arrow" aria-hidden="true">→</span>
-                <span className="routing-item">
-                  <span className="routing-role is-ag">协作区</span>
-                  <span className="mono routing-branch">
-                    {resolvedWorkspaces.collabWorkspace.branch || resolvedWorkspaces.collabWorkspace.name}
-                  </span>
-                  <span className="mono routing-sha">
-                    {shortSha(resolvedWorkspaces.collabWorkspace.head)}
-                  </span>
-                </span>
-                {resolvedWorkspaces.headAligned !== null && (
-                  <span
-                    className={`head-sync-pill${resolvedWorkspaces.headAligned ? ' is-synced' : ' is-diverged'}`}
-                    title={
-                      resolvedWorkspaces.headAligned
-                        ? '主区与协作区当前 HEAD 提交一致'
-                        : '主区与协作区当前 HEAD 提交不同，请留意同步状态'
-                    }
-                  >
-                    <GitCompare size={11} />
-                    <span>{resolvedWorkspaces.headAligned ? '基线一致' : '基线有差异'}</span>
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="routing-muted">
-                {!resolvedWorkspaces.canDual
-                    ? '未检测到 ai/antigravity 协作分支，仅使用主工作区'
-                  : '单人模式：仅向主工作区发起 Codex 会话'}
-              </span>
-            )}
-          </>
-        )}
-      </div>
-
       {/* Model & Effort selector row */}
       <AgentSelector
         mode={mode}
@@ -240,7 +196,20 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
         </div>
       )}
 
-      {/* Prompt input area */}
+      <div className="tool-row" aria-label="任务模板">
+        {templates.map(({ icon: Icon, name, text }) => (
+          <button type="button" key={name} disabled={isSubmitting || !activeProject}
+            title={prompt.trim() ? '追加到任务末尾' : '填入模板，可继续编辑'}
+            onClick={() => {
+              onChangePrompt(prompt.trim() ? prompt.trimEnd() + '\n\n' + text : text);
+              requestAnimationFrame(() => {
+                const el = textareaRef.current;
+                el?.focus();
+                if (el) el.setSelectionRange(el.value.length, el.value.length);
+              });
+            }}><Icon size={15} />{name}</button>
+        ))}
+      </div>
       <div className={`prompt-box${isOverLimit ? ' is-error' : ''}`}>
         <label htmlFor="studio-prompt-input" className="sr-only">
           任务提示词
@@ -250,10 +219,10 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
           ref={textareaRef}
           className="prompt-textarea"
           value={prompt}
-          disabled={isSubmitting}
+          disabled={isSubmitting || !activeProject}
           onChange={(e) => onChangePrompt(e.target.value)}
           onKeyDown={handleKeyDown}
-          rows={5}
+          rows={4}
           placeholder={
             mode === 'dual'
               ? '描述要完成的工作和验收要求，Codex 会按项目规则分配任务。'
@@ -266,7 +235,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             <span className={`char-counter mono${isOverLimit ? ' is-over' : ''}`}>
               {trimmedLength} / {PROMPT_MAX_LENGTH}
             </span>
-            <span className="shortcut-hint">Ctrl + Enter 确认发送</span>
+            <span className="shortcut-hint">Ctrl + Enter</span>
             {prompt.length > 0 && (
               <button
                 type="button"
@@ -300,7 +269,18 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
         </div>
       </div>
 
-      {/* Inline submission result feedback */}
+      <div className="route-summary">
+        <GitBranch size={14}/>
+        <span className="mono">{resolvedWorkspaces.mainWorkspace?.branch || '未选择主工作区'}</span>
+        {mode === 'dual' && resolvedWorkspaces.collabWorkspace && <>
+          <span aria-hidden="true">⇄</span>
+          <span className="mono">{resolvedWorkspaces.collabWorkspace.branch}</span>
+          <span className={resolvedWorkspaces.headAligned ? 'aligned' : 'diverged'}>
+            {resolvedWorkspaces.headAligned === null ? '待核对' : resolvedWorkspaces.headAligned ? '提交一致' : '提交不同'}
+          </span>
+        </>}
+        {!resolvedWorkspaces.canDual && resolvedWorkspaces.canSolo && <span>未登记 ai/antigravity 分支</span>}
+      </div>
       {feedback && (
         <div
           className={`submit-feedback is-${feedback.type}`}

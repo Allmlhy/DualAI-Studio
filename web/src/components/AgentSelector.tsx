@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cpu, Sparkles } from 'lucide-react';
+import { SquareTerminal, Orbit } from 'lucide-react';
 import type { Agent, Model, Selection, TaskMode } from '../types/studio';
 import type { AgentStatusSummary } from '../utils/workspace';
 import { StatusBadge } from './StatusBadge';
@@ -64,7 +64,7 @@ const AgentModelCard: React.FC<AgentCardProps> = ({
       <div className="agent-card-header">
         <div className="agent-card-title-group">
           <span className={`agent-icon-box is-${agent}`} aria-hidden="true">
-            {agent === 'codex' ? <Cpu size={13} /> : <Sparkles size={13} />}
+            {agent === 'codex' ? <SquareTerminal size={20} /> : <Orbit size={20} />}
           </span>
           <div className="agent-card-titles">
             <span className="agent-card-name">{title}</span>
@@ -72,7 +72,7 @@ const AgentModelCard: React.FC<AgentCardProps> = ({
           </div>
         </div>
         {skipped ? (
-          <span className="skipped-pill">单人模式不启用</span>
+          <span className="skipped-pill">未启用</span>
         ) : (
           <StatusBadge
             status={statusSummary.state}
@@ -84,7 +84,7 @@ const AgentModelCard: React.FC<AgentCardProps> = ({
 
       {models.length === 0 ? (
         <div className="agent-card-empty">
-          暂无可用模型（请确认本机 Orca 与服务状态）
+          未获取到模型，请检查 Orca 登录状态
         </div>
       ) : (
         <div className="agent-card-controls">
@@ -99,14 +99,13 @@ const AgentModelCard: React.FC<AgentCardProps> = ({
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
-                  {m.isDefault ? '（默认）' : ''}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="field-group field-effort">
-            <span className="field-label">强度</span>
+            <span className="field-label">推理强度</span>
             {efforts.length > 0 ? (
               <select
                 className="studio-select"
@@ -147,7 +146,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({
       <AgentModelCard
         agent="codex"
         title="Codex"
-        roleDesc="主区执行与协调"
+        roleDesc="主区 · 协调与执行"
         models={models.codex}
         selection={codexSelection}
         statusSummary={codexStatus}
@@ -159,7 +158,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({
       <AgentModelCard
         agent="antigravity"
         title="Antigravity"
-        roleDesc="协作区开发 / 审查"
+        roleDesc="协作区 · 开发与审查"
         models={models.antigravity}
         selection={antigravitySelection}
         statusSummary={antigravityStatus}

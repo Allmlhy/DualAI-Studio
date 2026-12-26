@@ -43,10 +43,10 @@ export function useStudioState(): UseStudioStateResult {
     [clearTimer],
   );
 
-  const executeFetch = useCallback(async () => {
-    if (!mountedRef.current) return;
+  const executeFetch = useCallback(async (manual = false) => {
+    if (!mountedRef.current || (!manual && document.hidden)) return;
     if (inFlightRef.current) {
-      pendingRefreshRef.current = true;
+      pendingRefreshRef.current ||= manual;
       return;
     }
     inFlightRef.current = true;
@@ -59,7 +59,7 @@ export function useStudioState(): UseStudioStateResult {
     abortRef.current = controller;
 
     try {
-      const nextState = await fetchStudioState(controller.signal);
+      const nextState = await fetchStudioState(controller.signal, manual);
       if (!mountedRef.current) return;
 
       // Preserve any task created while this GET was already in-flight so it doesn't flicker away
@@ -97,8 +97,8 @@ export function useStudioState(): UseStudioStateResult {
         setIsRefreshing(false);
         if (pendingRefreshRef.current) {
           pendingRefreshRef.current = false;
-          void executeFetch();
-        } else {
+          void executeFetch(true);
+        } else if (!document.hidden) {
           scheduleNext(() => {
             void executeFetch();
           });
@@ -109,9 +109,15 @@ export function useStudioState(): UseStudioStateResult {
 
   useEffect(() => {
     mountedRef.current = true;
+    const onVisibility = () => {
+      if (document.hidden) clearTimer();
+      else void executeFetch();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     void executeFetch();
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       mountedRef.current = false;
       clearTimer();
       abortRef.current?.abort();
@@ -119,7 +125,7 @@ export function useStudioState(): UseStudioStateResult {
   }, [clearTimer, executeFetch]);
 
   const refresh = useCallback(async () => {
-    await executeFetch();
+    await executeFetch(true);
   }, [executeFetch]);
 
   const prependTask = useCallback((task: Task) => {

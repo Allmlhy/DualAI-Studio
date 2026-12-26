@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Agent, Model, Project, Task } from '../types/studio';
 import { formatRelativeTime, shortId } from '../utils/format';
+import { getStatusMeta } from '../utils/status';
 import { StatusBadge } from './StatusBadge';
 import { TaskDetailContent } from './TaskDetailContent';
 import { TaskDetailModal } from './TaskDetailModal';
@@ -69,6 +70,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         task.id,
         task.sessionId,
         task.message,
+        task.status,
+        getStatusMeta(task.status).label,
         task.codex.model,
         task.antigravity.model,
       ]
@@ -287,7 +290,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       {/* Narrow-viewport modal detail */}
       <TaskDetailModal
-        task={mobileDetailTask}
+        task={mobileDetailTask && (tasks.find(t => t.id === mobileDetailTask.id) ?? mobileDetailTask)}
         models={models}
         onClose={() => setMobileDetailTask(null)}
         onReuse={onReuseTask}

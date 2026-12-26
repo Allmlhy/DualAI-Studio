@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
-  ExternalLink,
+  ArrowUpRight,
   FileDiff,
   FolderOpen,
   GitBranch,
@@ -54,7 +54,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
     return (
       <aside className="studio-card workspace-panel" aria-label="Git 与会话状态">
         <div className="panel-header">
-          <h2 className="card-title">Git 与会话状态</h2>
+          <h2 className="card-title">工作区概览</h2>
         </div>
         <div className="panel-empty">
           <GitBranch size={20} className="empty-icon" />
@@ -72,15 +72,15 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
   return (
     <aside className="studio-card workspace-panel" aria-label="Git 与会话状态">
       <div className="panel-header">
-        <h2 className="card-title">Git 与会话状态</h2>
+        <h2 className="card-title">工作区概览</h2>
         <button
           type="button"
           className="link-inline-btn"
           onClick={onOpenFullWorkspaces}
           title="查看主区与协作区完整对比视图"
         >
-          <span>完整对比</span>
-          <ExternalLink size={12} />
+          <span>查看详情</span>
+          <ArrowUpRight size={15} />
         </button>
       </div>
 
@@ -105,7 +105,6 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
                 aria-hidden="true"
               />
               <span className="ws-tab-label">{ws.main ? '主区' : isCollabPrimary ? '协作区' : ws.name}</span>
-              <span className="ws-tab-branch mono">{ws.branch || '—'}</span>
               {ws.dirty !== null && ws.dirty > 0 && (
                 <span className="ws-tab-count" title={`${ws.dirty} 项未提交变更`}>
                   {ws.dirty}
@@ -134,7 +133,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
           {activeWs.dirty === null ? (
             <span className="dirty-pill is-unknown">变更未知</span>
           ) : activeWs.dirty === 0 ? (
-            <span className="dirty-pill is-clean">干净</span>
+            <span className="dirty-pill is-clean">无改动</span>
           ) : (
             <span className="dirty-pill is-dirty">{activeWs.dirty} 项变更</span>
           )}
@@ -201,7 +200,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
           <div className="ws-clean-empty">
             <CheckCircle2 size={13} />
             <span>
-              {activeWs.dirty === null ? '暂未获取到变更列表' : '工作区干净，无未提交改动'}
+              {activeWs.dirty === null ? '暂未获取到变更列表' : '没有未提交的变更'}
             </span>
           </div>
         ) : (
@@ -224,7 +223,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
         <div className="ws-block-header">
           <span className="ws-block-title">
             <GitCommitHorizontal size={13} />
-            <span>最近提交</span>
+            <span>提交记录</span>
           </span>
           <span className="ws-block-count mono">{activeWs.commits.length}</span>
         </div>

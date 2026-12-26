@@ -1,14 +1,13 @@
 import React from 'react';
-import { ArrowLeftRight, Menu, RefreshCw } from 'lucide-react';
+import { Activity, Menu, RefreshCw } from 'lucide-react';
 import type { NavView, Project } from '../types/studio';
 import { formatClockTime } from '../utils/format';
-import type { AgentStatusSummary, ResolvedProjectWorkspaces } from '../utils/workspace';
-import { StatusBadge } from './StatusBadge';
+import type { AgentStatusSummary } from '../utils/workspace';
+
 
 interface TopBarProps {
   activeView: NavView;
   activeProject: Project | null;
-  resolvedWorkspaces: ResolvedProjectWorkspaces;
   codexStatus: AgentStatusSummary;
   antigravityStatus: AgentStatusSummary;
   isRefreshing: boolean;
@@ -19,7 +18,7 @@ interface TopBarProps {
 }
 
 const VIEW_LABELS: Record<NavView, string> = {
-  console: '控制台',
+  console: '工作台',
   workspaces: '工作区与 Git',
   history: '任务历史',
 };
@@ -27,7 +26,6 @@ const VIEW_LABELS: Record<NavView, string> = {
 export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   activeProject,
-  resolvedWorkspaces,
   codexStatus,
   antigravityStatus,
   isRefreshing,
@@ -60,62 +58,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {activeProject && resolvedWorkspaces.mainWorkspace && (
-          <div className="topbar-branch-pair mono" title="当前项目目标分支映射">
-            <span className="branch-tag is-codex">{resolvedWorkspaces.mainWorkspace.branch || 'main'}</span>
-            {resolvedWorkspaces.collabWorkspace && (
-              <>
-                <ArrowLeftRight size={11} className="branch-pair-icon" aria-hidden="true" />
-                <span className="branch-tag is-ag">
-                  {resolvedWorkspaces.collabWorkspace.branch || resolvedWorkspaces.collabWorkspace.name}
-                </span>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="topbar-right">
         {activeProject && (
-          <div className="topbar-agents">
-            <button
-              type="button"
-              className="agent-pill-btn"
-              onClick={onInspectSessions}
-              title={`查看 Codex 会话状态（${codexStatus.totalSessions} 个会话）`}
-            >
-              <span className="agent-dot is-codex" aria-hidden="true" />
-              <span className="agent-pill-name">Codex</span>
-              <StatusBadge
-                status={codexStatus.state}
-                size="xs"
-                showDot={false}
-                suffix={codexStatus.activeSessions > 0 ? `×${codexStatus.activeSessions}` : undefined}
-              />
-            </button>
-
-            <button
-              type="button"
-              className="agent-pill-btn"
-              onClick={onInspectSessions}
-              title={`查看 Antigravity 会话状态（${antigravityStatus.totalSessions} 个会话）`}
-            >
-              <span className="agent-dot is-ag" aria-hidden="true" />
-              <span className="agent-pill-name">Antigravity</span>
-              <StatusBadge
-                status={antigravityStatus.state}
-                size="xs"
-                showDot={false}
-                suffix={
-                  antigravityStatus.activeSessions > 0
-                    ? `×${antigravityStatus.activeSessions}`
-                    : undefined
-                }
-              />
-            </button>
-          </div>
+          <button type="button" className="topbar-agents" onClick={onInspectSessions} title="查看项目会话">
+            <Activity size={16} />
+            {codexStatus.activeSessions + antigravityStatus.activeSessions} 个活跃会话
+          </button>
         )}
-
         <button
           type="button"
           className="topbar-refresh-btn"

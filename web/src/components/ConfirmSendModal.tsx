@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useModal } from '../hooks/useModal';
 import {
   AlertTriangle,
   Cpu,
@@ -40,16 +41,7 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, isSubmitting, onCancel]);
+  const dialog = useModal(isOpen);
 
   if (!isOpen) return null;
 
@@ -88,7 +80,12 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
   }
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isSubmitting) onCancel();
+      }}
       className="modal-overlay"
       role="dialog"
       aria-modal="true"
@@ -276,6 +273,6 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };

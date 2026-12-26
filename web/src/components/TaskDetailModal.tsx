@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useModal } from '../hooks/useModal';
 import { X } from 'lucide-react';
 import type { Agent, Model, Task } from '../types/studio';
 import { TaskDetailContent } from './TaskDetailContent';
@@ -16,19 +17,17 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   onClose,
   onReuse,
 }) => {
-  useEffect(() => {
-    if (!task) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [task, onClose]);
+  const dialog = useModal(Boolean(task));
 
   if (!task) return null;
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       className="modal-overlay"
       role="dialog"
       aria-modal="true"
@@ -60,6 +59,6 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
