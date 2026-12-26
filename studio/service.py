@@ -25,11 +25,25 @@ class History:
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
 
+    def reserve(self, task):
+        """Serialize launch reservations across all Studio windows sharing this database."""
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            for row in db.execute("SELECT body FROM tasks ORDER BY rowid DESC LIMIT 100"):
+                previous = json.loads(row[0])
+                if previous["projectId"] != task["projectId"]:
+                    continue
+                age = datetime.now(timezone.utc) - datetime.fromisoformat(previous["createdAt"])
+                if age.total_seconds() < 90 and previous["status"] in ("starting", "unknown"):
+                    raise Conflict("最近一次启动尚未确认，请先在 Orca 核对")
+                break
+            db.execute("INSERT INTO tasks(id, body) VALUES (?, ?)", (task["id"], json.dumps(task)))
+
     def save(self, task):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(
-                "INSERT INTO tasks(id,body) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
-                (task["id"], json.dumps(task, ensure_ascii=False)),
+                "UPDATE tasks SET body=? WHERE id=?",
+                (json.dumps(task, ensure_ascii=False), task["id"]),
             )
 
     def recent(self):
@@ -141,7 +155,11 @@ class Studio:
         for task in tasks:
             if task["status"] in ("done", "failed"):
                 continue
-            if not task["sessionId"] and self.launching.locked():
+            if not task["sessionId"]:
+                # Another process may still be waiting for its CLI receipt.
+                age = datetime.now(timezone.utc) - datetime.fromisoformat(task["createdAt"])
+                if task["status"] == "starting" and age.total_seconds() > 90:
+                    task.update(status="unknown", message=UNKNOWN)
                 continue
             status = active.get(task["sessionId"], "unknown")
             if status == task["status"]:
@@ -168,22 +186,15 @@ class Studio:
             if not project:
                 raise Invalid("请选择已登记的 Git 项目")
             main, worker = targets(project, task["mode"] == "dual")
-            now = datetime.now(timezone.utc)
-            for previous in state["tasks"]:
-                if previous["projectId"] == project["id"]:
-                    age = now - datetime.fromisoformat(previous["createdAt"])
-                    if age.total_seconds() < 60 and previous["status"] in ("starting", "unknown"):
-                        raise Conflict("最近一次启动尚未确认，请先在 Orca 核对")
-                    break
             task.update(
                 id=uuid4().hex,
-                createdAt=now.isoformat(),
+                createdAt=datetime.now(timezone.utc).isoformat(),
                 projectName=project["name"],
                 sessionId="",
                 status="starting",
                 message="正在启动主会话。",
             )
-            self.history.save(task)
+            self.history.reserve(task)
             try:
                 session = bridge.launch(main, worker, task)
             except bridge.Unavailable as exc:

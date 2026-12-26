@@ -157,6 +157,19 @@ class StudioCase(unittest.TestCase):
             self.studio.submit(request())
         self.orca.assert_not_called()
 
+    def test_second_process_respects_reservation(self):
+        other = Studio(self.folder / "history.db")
+
+        def launch(*args, **kwargs):
+            with self.assertRaises(Conflict):
+                other.submit(request())
+            return dict(outcome=dict(sessionId="active"))
+
+        self.orca.side_effect = launch
+        self.studio.submit(request())
+        self.assertEqual(other.history.recent()[0]["sessionId"], "active")
+        self.orca.assert_called_once()
+
     def test_http_boundary(self):
         (self.folder / "index.html").write_text("DualAI Studio")
         server = LocalServer(0, self.studio, self.folder)
