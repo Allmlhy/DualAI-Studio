@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Invalid("JSON 格式无效") from None
 
     def dispatch(self):
-        path = self.path.partition("?")[0]
+        path, _, query = self.path.partition("?")
         post = self.command == "POST"
         api = path.startswith("/api/")
         if (
@@ -76,8 +76,10 @@ class Handler(BaseHTTPRequestHandler):
             or (api and self.headers.get("X-Studio") != "1")
         ):
             return self.reply(403, {"error": "拒绝跨站访问"})
+        if not post and path == "/api/health":
+            return self.reply(200, {"app": "DualAI Studio"})
         if not post and path == "/api/state":
-            return self.reply(200, self.server.studio.state())
+            return self.reply(200, self.server.studio.state(refresh=query == "refresh=1"))
         if post and path == "/api/tasks":
             return self.reply(201, self.server.studio.submit(self.read_body()))
         if not post and not api:

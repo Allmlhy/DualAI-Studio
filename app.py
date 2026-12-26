@@ -1,5 +1,6 @@
 """Start DualAI Studio on this computer only."""
 import argparse
+from http.client import HTTPConnection, HTTPException
 import os
 from pathlib import Path
 import subprocess
@@ -9,6 +10,19 @@ from studio.server import LocalServer
 from studio.service import Studio
 
 ROOT = Path(__file__).resolve().parent
+
+
+def studio_running(port):
+    """Only reopen this app, never a different service occupying the port."""
+    connection = HTTPConnection("127.0.0.1", port, timeout=1)
+    try:
+        connection.request("GET", "/api/health", headers={"X-Studio": "1"})
+        response = connection.getresponse()
+        return response.status == 200 and response.read(64) == b'{"app": "DualAI Studio"}'
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
 
 
 def open_window(url):
@@ -34,6 +48,9 @@ def main():
     try:
         server = LocalServer(args.port, Studio(data / "history.sqlite3"), assets)
     except OSError as exc:
+        if not args.no_browser and studio_running(args.port):
+            open_window(f"http://127.0.0.1:{args.port}")
+            return
         raise SystemExit(f"Cannot start Studio. Check port {args.port}. {exc}") from None
     with server:
         print(f"DualAI Studio  {server.url}    Ctrl+C to stop", flush=True)

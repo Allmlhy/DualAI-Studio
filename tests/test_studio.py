@@ -7,6 +7,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from app import studio_running
 from studio import bridge
 from studio.server import LocalServer
 from studio.service import Conflict, Invalid, Studio
@@ -72,6 +73,24 @@ class StudioCase(unittest.TestCase):
         self.native.return_value = "gemini-4-neon-high\tGemini Neon (High)"
         self.assertEqual(bridge.worker_flags(selection), "--model gemini-4-neon --effort xhigh")
         self.assertEqual(bridge.worker_flags(dict(model="custom", effort="")), "--model custom")
+
+    def test_cached_catalogs_only_on_regular_refresh(self):
+        self.studio.state()
+        self.studio.expires = 0
+        self.studio.state()
+        self.assertEqual(self.discover.call_count, 2)
+        self.assertEqual(self.catalog.call_count, 2)
+        self.studio.submit(request())
+        self.assertEqual(self.catalog.call_count, 4)
+        self.assertEqual(self.discover.call_count, 3)
+
+    def test_unavailable_catalog_is_not_cached(self):
+        self.studio.state()
+        self.catalog.side_effect = bridge.Unavailable("down")
+        self.assertFalse(self.studio.state(refresh=True)["models"]["codex"])
+        self.studio.expires = 0
+        self.studio.state()
+        self.assertEqual(self.catalog.call_count, 6)
 
     def test_dual_launch_and_history(self):
         task = self.studio.submit(request())
@@ -224,11 +243,15 @@ class StudioCase(unittest.TestCase):
         valid = {"Origin": server.url, "Content-Type": "application/json", "X-Studio": "1"}
         body = json.dumps(request())
         self.assertEqual(call("/"), 200)
+        self.assertTrue(studio_running(server.server_port))
+        self.discover.assert_not_called()
         self.assertEqual(call("/../index.html"), 404)
         self.assertEqual(call("/history.db"), 404)
         self.assertEqual(call("/", Host="other"), 403)
         self.assertEqual(call("/api/state"), 403)
         self.assertEqual(call("/api/state", **valid), 200)
+        self.assertEqual(call("/api/state?refresh=1", **valid), 200)
+        self.assertEqual(self.catalog.call_count, 4)
         self.assertEqual(call("/api/tasks", body, **{**valid, "Origin": "https://example.org"}), 403)
         self.assertEqual(call("/api/tasks", "[]", **valid), 400)
         self.assertEqual(call("/api/tasks", "{", **valid), 400)
@@ -237,6 +260,16 @@ class StudioCase(unittest.TestCase):
 
 
 class BridgeCase(unittest.TestCase):
+    def test_cached_registry_reads_new_sessions(self):
+        registry = {}
+        with patch.object(bridge, "orca", return_value=dict(repos=[], worktrees=[], agents=[])) as mocked:
+            bridge.discover(registry)
+            mocked.reset_mock()
+            mocked.return_value = dict(agents=[dict(agent="codex", worktreeId="w", state="working")])
+            _, sessions, _ = bridge.discover(registry)
+            mocked.assert_called_once_with("agent", "list")
+            self.assertEqual(sessions["w"][0]["state"], "working")
+
     def test_real_git(self):
         with tempfile.TemporaryDirectory() as root:
 
@@ -244,6 +277,9 @@ class BridgeCase(unittest.TestCase):
                 subprocess.run(["git", "-C", root, *args], capture_output=True, check=True)
 
             git("init", "-b", "main")
+            self.assertEqual(bridge.git_info(root)[0]["error"], "尚无提交")
+            (Path(root) / "old name.txt").write_text("text")
+            git("add", "--", "old name.txt")
             git(
                 "-c",
                 "user.name=Test",
@@ -263,6 +299,12 @@ class BridgeCase(unittest.TestCase):
             self.assertEqual(info["commits"][0]["subject"], "初始")
             (Path(root) / "新文件.txt").write_text("x")
             self.assertEqual(bridge.git_info(root)[0]["changes"], ["?? 新文件.txt"])
+            git("mv", "old name.txt", "new name.txt")
+            updated = bridge.git_info(root)[0]
+            self.assertEqual(updated["changes"][0], "R  old name.txt -> new name.txt")
+            self.assertEqual(updated["dirty"], 2)
+            git("switch", "--detach", "HEAD")
+            self.assertEqual(bridge.git_info(root)[0]["error"], "分离的 HEAD")
 
     def test_only_local_git_and_safe_session_fields(self):
         row = dict(id="w", path=".", repoId="repo", hostId="local", displayName="main", isMainWorktree=True)

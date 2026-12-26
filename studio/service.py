@@ -123,17 +123,31 @@ class Studio:
         self.checking = Lock()
         self.cached = None
         self.expires = 0
+        self.registry = {}
+        self.registry_expires = 0
+        self.catalogs = {}
+        self.catalog_expires = {}
 
     def state(self, refresh=False):
         with self.checking:
-            if not refresh and self.cached and time.monotonic() < self.expires:
+            now = time.monotonic()
+            if not refresh and self.cached and now < self.expires:
                 return self.cached
+            if refresh or now >= self.registry_expires:
+                self.registry.clear()
+                self.registry_expires = now + 45
             state = dict(online=False, projects=[], warnings=[], models={}, tasks=self.history.recent())
             with ThreadPoolExecutor(max_workers=3) as pool:
-                catalogs = {a: pool.submit(bridge.catalog, a) for a in bridge.AGENTS}
+                catalogs = {}
+                for agent in bridge.AGENTS:
+                    if refresh or now >= self.catalog_expires.get(agent, 0):
+                        catalogs[agent] = pool.submit(bridge.catalog, agent)
+                    else:
+                        state["models"][agent] = self.catalogs[agent]
                 try:
-                    projects, sessions, incomplete = bridge.discover()
+                    projects, sessions, incomplete = bridge.discover(self.registry)
                 except bridge.Unavailable as exc:
+                    self.registry.clear()
                     state["warnings"].append(f"{exc}。请打开本机 Orca。")
                 else:
                     state.update(online=not incomplete, projects=projects)
@@ -143,7 +157,10 @@ class Studio:
                 for agent, result in catalogs.items():
                     try:
                         state["models"][agent] = result.result()
+                        self.catalogs[agent] = state["models"][agent]
+                        self.catalog_expires[agent] = time.monotonic() + 120
                     except bridge.Unavailable as exc:
+                        self.catalog_expires.pop(agent, None)
                         state["models"][agent] = []
                         state["warnings"].append(f"{agent} 模型查询失败。{exc}")
             self.cached = state

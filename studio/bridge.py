@@ -1,5 +1,6 @@
 """Read local Orca and Git metadata. No checkout, fetch or index updates."""
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -68,27 +69,62 @@ def catalog(agent):
     return models
 
 
+@lru_cache(maxsize=128)
+def recent_commits(path, head):
+    # Pin the revision so a checkout cannot mix another branch's log into this snapshot.
+    lines = run(["git", "--no-optional-locks", "-C", path, "log", "-6", "--format=%h%x09%s", head, "--"])
+    return tuple(line.partition("\t")[::2] for line in lines.splitlines())
+
+
+def parse_status(output):
+    """Read branch and files from a single porcelain v2 snapshot, including renames."""
+    branch = head = ""
+    changes = []
+    records = iter(output.split("\0"))
+    for row in records:
+        if row.startswith("# branch.oid "):
+            head = row[13:]
+        elif row.startswith("# branch.head "):
+            branch = row[14:]
+        elif row.startswith("? "):
+            changes.append("?? " + row[2:])
+        elif row and row[0] in "12u":
+            kind = row[0]
+            parts = row.split(" ", {"1": 8, "2": 9, "u": 10}[kind])
+            path = parts[-1]
+            if kind == "2":
+                path = next(records, "") + " -> " + path
+            changes.append(parts[1].replace(".", " ") + " " + path)
+    if not head or not branch:
+        raise Unavailable("Git 未返回分支状态")
+    return branch, head, changes
+
+
 def git_info(path):
     def git(*args):
         return run(["git", "--no-optional-locks", "-C", path, "-c", "core.quotePath=false", *args]).rstrip(
             "\r\n"
         )
 
-    root, common, head = git(
-        "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--verify", "HEAD"
+    root, common = git(
+        "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"
     ).splitlines()
     if not os.path.samefile(root, path):
         raise Unavailable("工作区根目录与 Git 不符")
-    branch = git("branch", "--show-current")
-    changes = git("status", "--porcelain", "--untracked-files=all").splitlines()
-    log = git("log", "-6", "--format=%h%x09%s").splitlines()
+    branch, head, changes = parse_status(
+        git("status", "--porcelain=v2", "--branch", "--no-ahead-behind", "--untracked-files=all", "-z")
+    )
+    detached = branch == "(detached)"
+    initial = head == "(initial)"
     return dict(
-        branch=branch or "HEAD",
-        head=head,
+        branch="HEAD" if detached else branch,
+        head="" if initial else head,
         changes=changes[:100],
         dirty=len(changes),
-        commits=[dict(sha=line.partition("\t")[0], subject=line.partition("\t")[2]) for line in log],
-        error="" if branch else "分离的 HEAD",
+        commits=[]
+        if initial
+        else [dict(sha=sha, subject=subject) for sha, subject in recent_commits(path, head)],
+        error="尚无提交" if initial else "分离的 HEAD" if detached else "",
     ), Path(common)
 
 
@@ -114,22 +150,28 @@ def inspect_workspace(row, sessions):
         return workspace, None
 
 
-def discover():
+def discover(registry=None):
+    # The caller owns the short-lived registry cache. Never cache sessions or dirty files.
+    if registry is None:
+        registry = {}
     with ThreadPoolExecutor(max_workers=4) as pool:
-        repos = pool.submit(orca, "repo", "list")
-        trees = pool.submit(orca, "worktree", "list", "--limit", "100")
         agents = pool.submit(orca, "agent", "list")
-        names = {r["id"]: r["displayName"] for r in repos.result()["repos"] if r["kind"] == "git"}
-        rows = [
-            w
-            for w in trees.result()["worktrees"]
-            if w.get("hostId") == "local"
-            and w["repoId"] in names
-            and not w.get("isArchived")
-            and not w.get("isBare")
-        ]
+        if not registry:
+            repos = pool.submit(orca, "repo", "list")
+            trees = pool.submit(orca, "worktree", "list", "--limit", "100")
+            names = {r["id"]: r["displayName"] for r in repos.result()["repos"] if r["kind"] == "git"}
+            rows = [
+                w
+                for w in trees.result()["worktrees"]
+                if w.get("hostId") == "local"
+                and w["repoId"] in names
+                and not w.get("isArchived")
+                and not w.get("isBare")
+            ]
+            registry.update(names=names, rows=rows, truncated=trees.result().get("truncated"))
+        names, rows = registry["names"], registry["rows"]
         sessions = {}
-        incomplete = bool(trees.result().get("truncated") or agents.result().get("truncated"))
+        incomplete = bool(registry["truncated"] or agents.result().get("truncated"))
         for a in agents.result()["agents"]:
             if a.get("hostId", "local") != "local" or not a.get("agent"):
                 continue
