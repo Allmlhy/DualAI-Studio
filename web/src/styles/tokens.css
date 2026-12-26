@@ -1,0 +1,91 @@
+:root {
+  /* Light Studio Surfaces */
+  --bg-canvas: #f5f6f9;
+  --bg-sidebar: #eef0f5;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f8f9fc;
+  --bg-surface-muted: #f1f3f8;
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active-row: #e8eefc;
+
+  /* Borders & Hairlines */
+  --border-subtle: #e4e7ef;
+  --border-default: #d6dbe6;
+  --border-strong: #bfc7d8;
+
+  /* Ink / Typography */
+  --ink-primary: #111827;
+  --ink-secondary: #434d60;
+  --ink-muted: #6f7a8f;
+  --ink-faint: #929cb0;
+
+  /* DualAI Signature Dual-Color System */
+  /* Primary: Blueprint Cobalt (Codex / Main Control) */
+  --codex-accent: #2558d9;
+  --codex-accent-hover: #1d47b8;
+  --codex-accent-active: #173a99;
+  --codex-soft: #eef3ff;
+  --codex-border: #c7d7fe;
+  --codex-ink: #1e429f;
+
+  /* Secondary: Mineral Teal (Antigravity / Collaborator) */
+  --ag-accent: #0d8a7e;
+  --ag-soft: #ebf8f6;
+  --ag-border: #b6e3dc;
+  --ag-ink: #0a675e;
+
+  /* Semantic Status Tones */
+  --tone-active-bg: #eef3ff;
+  --tone-active-fg: #1d4ed8;
+  --tone-active-dot: #2563eb;
+  --tone-active-border: #c7d7fe;
+
+  --tone-starting-bg: #eff6ff;
+  --tone-starting-fg: #0369a1;
+  --tone-starting-dot: #0284c7;
+  --tone-starting-border: #bae6fd;
+
+  --tone-done-bg: #ecfdf5;
+  --tone-done-fg: #0f766e;
+  --tone-done-dot: #0d9488;
+  --tone-done-border: #a7f3d0;
+
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #9a3412;
+  --tone-warning-dot: #d97706;
+  --tone-warning-border: #fde68a;
+
+  --tone-danger-bg: #fff1f2;
+  --tone-danger-fg: #be123c;
+  --tone-danger-dot: #e11d48;
+  --tone-danger-border: #fecdd3;
+
+  --tone-idle-bg: #f1f5f9;
+  --tone-idle-fg: #475569;
+  --tone-idle-dot: #94a3b8;
+  --tone-idle-border: #e2e8f0;
+
+  --tone-muted-bg: #f4f5f7;
+  --tone-muted-fg: #64748b;
+  --tone-muted-dot: #94a3b8;
+  --tone-muted-border: #e2e8f0;
+
+  /* Typography */
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  /* Layout & Geometry */
+  --sidebar-width: 248px;
+  --topbar-height: 52px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 13px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-modal: 0 18px 44px -10px rgba(15, 23, 42, 0.2), 0 4px 14px -4px rgba(15, 23, 42, 0.1);
+  --focus-ring: 0 0 0 3px rgba(37, 88, 217, 0.18);
+}
