@@ -89,6 +89,15 @@ class StudioCase(unittest.TestCase):
         self.assertNotIn("antigravity", self.orca.call_args.args[-1])
         self.orca.assert_called_once()
 
+    def test_delivery_keeps_project_and_per_task_limits(self):
+        body = {**request(), "prompt": "只做本地提交，这次不推送"}
+        self.studio.submit(body)
+        prompt = self.orca.call_args.args[-1]
+        self.assertIn("默认仅本地交付", prompt)
+        self.assertIn("已明确授权当前项目自动推送并指定目标仓库", prompt)
+        self.assertIn("用户本次要求不推送时禁止推送", prompt)
+        self.assertTrue(prompt.endswith(body["prompt"]))
+
     def test_does_not_target_unrelated_branch(self):
         self.worker["branch"] = "release"
         with self.assertRaises(Conflict):

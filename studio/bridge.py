@@ -176,7 +176,13 @@ def launch(main, worker, task):
         )
     else:
         instructions = "本次由你单独完成，不派发其他智能体。"
-    prompt = instructions + " 遵守项目规则，不推送、不发布、不改全局配置。请用中文报告结果。\n\n" + "用户任务\n" + task["prompt"]
+    prompt = (
+        instructions
+        + " 遵守项目规则，不发布、不改全局配置。默认仅本地交付。"
+        "仅当用户已明确授权当前项目自动推送并指定目标仓库，且审查、整合及测试均通过时，"
+        "才可由主协调者依授权推送。用户本次要求不推送时禁止推送。请用中文报告结果。\n\n用户任务\n"
+        + task["prompt"]
+    )
     result = orca(*argv, "--prompt", prompt, timeout=75)
     delivery = (result.get("prompt") or {}).get("outcome")
     if delivery and delivery not in ("journaled", "submitted", "delivered"):
