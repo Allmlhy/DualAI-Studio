@@ -18,7 +18,7 @@ type Task = RequestBody & {id:string,projectName:string,createdAt:string,status:
 type State = {online:boolean,projects:Project[],models:Record<Agent,Model[]>,tasks:Task[],warnings:string[]}
 ```
 
-仅列出 Orca 已登记的本机 Git 项目。优先选择有主区及协作区的项目。dual 需要主区及一个协作区，优先 ai/antigravity。solo 只用主区。状态 working / waiting / blocked / done / starting / failed / unknown / idle。done 代表会话回合结束，未验证任务成功。可聚合工作区会话显示智能体状态。changes 为 git status 行，commits 最多 6 条。历史最近 100 条，以新到旧。
+仅列出 Orca 已登记的本机 Git 项目。优先选择有主区及协作区的项目。dual 需要主区及 ai/antigravity 协作分支。solo 只用主区。状态 working / waiting / blocked / done / starting / failed / unknown / idle。done 代表会话回合结束，未验证任务成功。可聚合工作区会话显示智能体状态。changes 最多显示 100 条 git status 记录，commits 最多 6 条。历史最近 100 条，以新到旧。
 
 ## POST /api/tasks
 
