@@ -186,6 +186,11 @@ class Studio:
             if not project:
                 raise Invalid("请选择已登记的 Git 项目")
             main, worker = targets(project, task["mode"] == "dual")
+            confirmed = [
+                {key: w[key] for key in ("id", "branch", "head")} for w in (main, worker) if w
+            ]
+            if "targets" in body and body["targets"] != confirmed:
+                raise Conflict("工作区、分支或提交已变化，请刷新后重新确认")
             task.update(
                 id=uuid4().hex,
                 createdAt=datetime.now(timezone.utc).isoformat(),

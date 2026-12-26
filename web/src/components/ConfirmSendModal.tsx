@@ -235,6 +235,7 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
                   ? '，并由 Codex 按提示词与项目规则向协作区派发 Antigravity'
                   : ''}
                 。智能体将拥有对应工作区的文件读写及本机命令执行权限，调用所选模型将消耗对应账号额度或产生费用。
+                已授权自动推送的项目可在验收后推送。要保留本地成果，请在任务中注明“这次不推送”。
               </p>
             </div>
           </div>

@@ -83,7 +83,7 @@ const WorkspaceDetailCard: React.FC<{
             {ws.sessions.map((s) => (
               <li key={s.id} className="session-row">
                 <span className={`session-agent is-${s.agent}`}>
-                  {s.agent === 'codex' ? 'Codex' : 'Antigravity'}
+                  {s.agent === 'codex' ? 'Codex' : s.agent === 'antigravity' ? 'Antigravity' : s.agent}
                 </span>
                 <StatusBadge status={s.state} size="xs" />
                 <span className="session-id-full mono" title={s.id}>
@@ -103,7 +103,10 @@ const WorkspaceDetailCard: React.FC<{
             <FileDiff size={13} />
             <span>Git 状态与未提交变更</span>
           </span>
-          <span className="ws-block-count mono">{ws.changes.length}</span>
+          <span className="ws-block-count mono">
+            {ws.dirty === null ? '—' : ws.dirty > ws.changes.length
+              ? `显示 ${ws.changes.length} / ${ws.dirty}` : ws.dirty}
+          </span>
         </div>
         {ws.changes.length === 0 ? (
           <div className="ws-clean-empty">

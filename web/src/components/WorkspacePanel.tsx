@@ -159,7 +159,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
         <div className="ws-block-header">
           <span className="ws-block-title">
             <Radio size={13} />
-            <span>活跃会话</span>
+            <span>工作区会话</span>
           </span>
           <span className="ws-block-count mono">{activeWs.sessions.length}</span>
         </div>
@@ -171,7 +171,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
             {activeWs.sessions.map((s) => (
               <li key={s.id} className="session-row">
                 <span className={`session-agent is-${s.agent}`}>
-                  {s.agent === 'codex' ? 'Codex' : 'Antigravity'}
+                  {s.agent === 'codex' ? 'Codex' : s.agent === 'antigravity' ? 'Antigravity' : s.agent}
                 </span>
                 <StatusBadge status={s.state} size="xs" />
                 <span className="session-id mono" title={s.id}>
@@ -191,7 +191,10 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
             <FileDiff size={13} />
             <span>未提交变更</span>
           </span>
-          <span className="ws-block-count mono">{activeWs.changes.length}</span>
+          <span className="ws-block-count mono">
+            {activeWs.dirty === null ? '—' : activeWs.dirty > activeWs.changes.length
+              ? `显示 ${activeWs.changes.length} / ${activeWs.dirty}` : activeWs.dirty}
+          </span>
         </div>
 
         {activeWs.changes.length === 0 ? (

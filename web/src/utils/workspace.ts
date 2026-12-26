@@ -17,12 +17,6 @@ export interface ResolvedProjectWorkspaces {
   headAligned: boolean | null;
 }
 
-export function isAntigravityBranchOrName(ws: Workspace): boolean {
-  const branch = ws.branch.toLowerCase();
-  const name = ws.name.toLowerCase();
-  return branch === 'ai/antigravity' || branch.includes('antigravity') || name.includes('antigravity');
-}
-
 export function resolveProjectWorkspaces(project: Project | null): ResolvedProjectWorkspaces {
   if (!project) {
     return {
@@ -38,11 +32,7 @@ export function resolveProjectWorkspaces(project: Project | null): ResolvedProje
   const mainWorkspace = project.workspaces.find((w) => w.main) ?? null;
   const nonMain = project.workspaces.filter((w) => !w.main);
 
-  const collabWorkspace =
-    nonMain.find((w) => w.branch === 'ai/antigravity') ??
-    nonMain.find((w) => isAntigravityBranchOrName(w)) ??
-    nonMain[0] ??
-    null;
+  const collabWorkspace = nonMain.find((w) => w.branch === 'ai/antigravity') ?? null;
 
   const extraWorkspaces = nonMain.filter((w) => w !== collabWorkspace);
 
@@ -65,9 +55,8 @@ export function resolveProjectWorkspaces(project: Project | null): ResolvedProje
  * Priority:
  * 1) Persisted preferredProjectId if still registered
  * 2) Project with both main & ai/antigravity collaborator workspace
- * 3) Project with both main & any collaborator workspace
- * 4) Project with a main workspace
- * 5) First registered project
+ * 3) Project with a main workspace
+ * 4) First registered project
  */
 export function pickDefaultProject(projects: Project[], preferredProjectId?: string): Project | null {
   if (projects.length === 0) return null;
@@ -85,8 +74,6 @@ export function pickDefaultProject(projects: Project[], preferredProjectId?: str
     let score = 0;
     if (resolved.canSolo) score += 2;
     if (resolved.canDual) score += 4;
-    if (resolved.collabWorkspace?.branch === 'ai/antigravity') score += 3;
-    else if (resolved.collabWorkspace && isAntigravityBranchOrName(resolved.collabWorkspace)) score += 1;
 
     if (score > bestScore) {
       bestScore = score;

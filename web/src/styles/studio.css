@@ -3106,3 +3106,19 @@
     margin-left: 0;
   }
 }
+
+@media (min-width: 1180px) and (min-height: 780px) {
+  .studio-content { padding: 22px 24px; }
+  .console-grid, .console-primary { gap: 18px; }
+  .composer-card { padding: 18px; gap: 16px; }
+  .card-title { font-size: 16px; }
+  .agent-card { padding-block: 14px; }
+  .agent-card-name { font-size: 14px; }
+  .studio-select { height: 36px; }
+  .prompt-textarea { min-height: clamp(150px, 21vh, 260px); }
+  .primary-send-btn { height: 38px; }
+  .ws-block { padding: 16px; }
+  .ws-block-title, .commit-row { font-size: 13px; }
+  .commit-list { gap: 9px; }
+  .recent-empty { padding: 20px 16px; }
+}

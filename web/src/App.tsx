@@ -55,7 +55,7 @@ export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<NavView>('console');
   const [prefs, setPrefs] = useState<StudioPreferences>(() => loadPreferences());
   const [prompt, setPrompt] = useState('');
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState<RequestBody | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<SubmitFeedback | null>(null);
   const [reuseNotice, setReuseNotice] = useState<string | null>(null);
@@ -274,34 +274,44 @@ export const App: React.FC = () => {
     [projects, activeProject, models.codex, models.antigravity, updatePrefs],
   );
 
-  const handleConfirmSend = useCallback(async () => {
-    if (isSubmitting || !activeProject) return;
-
-    const trimmedPrompt = prompt.trim();
-    if (trimmedPrompt.length < 1 || trimmedPrompt.length > 3000) return;
-
-    const requestBody: RequestBody = {
+  const draft: RequestBody | null = activeProject && isOnline && !fetchError ? {
       projectId: activeProject.id,
       mode: effectiveMode,
-      prompt: trimmedPrompt,
+      prompt: prompt.trim(),
+      targets: activeProject.workspaces
+        .filter(w => w.main || (effectiveMode === 'dual' && w === resolvedWorkspaces.collabWorkspace))
+        .map(({ id, branch, head }) => ({ id, branch, head })),
       codex: resolvedCodex.selection,
       antigravity:
         effectiveMode === 'solo'
           ? { model: '', effort: '' }
           : resolvedAntigravity.selection,
-    };
+    } : null;
+
+  const draftKey = JSON.stringify(draft);
+  React.useEffect(() => {
+    if (confirmation && !isSubmitting && JSON.stringify(confirmation) !== draftKey) {
+      setConfirmation(null);
+      setFeedback({ type: 'error', message: '工作区或派单参数有变化，请核对后重新确认。' });
+    }
+  }, [confirmation, draftKey, isSubmitting]);
+
+  const handleConfirmSend = async () => {
+    if (isSubmitting || !activeProject || !confirmation || JSON.stringify(confirmation) !== draftKey) return;
 
     setIsSubmitting(true);
     setFeedback(null);
 
     try {
-      const createdTask = await createStudioTask(requestBody);
+      const createdTask = await createStudioTask(confirmation);
       prependTask(createdTask);
-      setIsConfirmOpen(false);
-      setPrompt('');
+      setConfirmation(null);
+      const uncertain = createdTask.status === 'unknown';
+      const failed = createdTask.status === 'failed';
+      if (!uncertain && !failed) setPrompt('');
       setReuseNotice(null);
       setFeedback({
-        type: 'success',
+        type: uncertain ? 'uncertain' : failed ? 'error' : 'success',
         message:
           createdTask.message ||
           `已在项目「${createdTask.projectName || activeProject.name}」主工作区发起${
@@ -311,7 +321,7 @@ export const App: React.FC = () => {
       });
       void refresh();
     } catch (err) {
-      setIsConfirmOpen(false);
+      setConfirmation(null);
       if (err instanceof StudioApiError && err.uncertainOutcome) {
         setFeedback({
           type: 'uncertain',
@@ -326,16 +336,7 @@ export const App: React.FC = () => {
     } finally {
       setIsSubmitting(false);
     }
-  }, [
-    isSubmitting,
-    activeProject,
-    prompt,
-    effectiveMode,
-    resolvedCodex.selection,
-    resolvedAntigravity.selection,
-    prependTask,
-    refresh,
-  ]);
+  };
 
   return (
     <div className="studio-shell">
@@ -462,7 +463,7 @@ export const App: React.FC = () => {
                   onDismissFeedback={() => setFeedback(null)}
                   onInspectTask={(task) => setInspectedTaskSnapshot(task)}
                   onRefreshState={() => void refresh()}
-                  onRequestSend={() => setIsConfirmOpen(true)}
+                  onRequestSend={() => setConfirmation(draft)}
                 />
 
                 {/* Compact Recent Tasks section on Console */}
@@ -582,7 +583,7 @@ export const App: React.FC = () => {
       {/* Secondary Confirmation Modal */}
       {activeProject && (
         <ConfirmSendModal
-          isOpen={isConfirmOpen}
+          isOpen={Boolean(confirmation)}
           project={activeProject}
           resolvedWorkspaces={resolvedWorkspaces}
           mode={effectiveMode}
@@ -591,7 +592,7 @@ export const App: React.FC = () => {
           codexSelection={resolvedCodex.selection}
           antigravitySelection={resolvedAntigravity.selection}
           isSubmitting={isSubmitting}
-          onCancel={() => setIsConfirmOpen(false)}
+          onCancel={() => setConfirmation(null)}
           onConfirm={() => void handleConfirmSend()}
         />
       )}

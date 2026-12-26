@@ -137,7 +137,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             title={
               resolvedWorkspaces.canDual
                 ? '主区 Codex 启动并按规则向协作区派发 Antigravity'
-                : '当前项目缺少协作工作区，无法启用双人模式'
+                  : '请先在 Orca 登记 ai/antigravity 协作分支'
             }
           >
             <Users size={13} />
@@ -205,7 +205,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             ) : (
               <span className="routing-muted">
                 {!resolvedWorkspaces.canDual
-                  ? '未检测到协作工作区，仅使用主工作区（单人模式）'
+                    ? '未检测到 ai/antigravity 协作分支，仅使用主工作区'
                   : '单人模式：仅向主工作区发起 Codex 会话'}
               </span>
             )}
@@ -256,8 +256,8 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
           rows={5}
           placeholder={
             mode === 'dual'
-              ? '输入开发、修复、测试或审查需求… 主区 Codex 将结合项目规则调度协作区 Antigravity（支持 Ctrl + Enter 触发发送确认）'
-              : '输入单人模式任务需求… 将仅在主工作区启动 Codex 会话（支持 Ctrl + Enter 触发发送确认）'
+              ? '描述要完成的工作和验收要求，Codex 会按项目规则分配任务。'
+              : '描述要交给 Codex 单独完成的工作和验收要求。'
           }
         />
 

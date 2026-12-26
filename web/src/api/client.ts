@@ -1,5 +1,4 @@
 import type {
-  Agent,
   ApiErrorKind,
   Model,
   Project,
@@ -10,8 +9,8 @@ import type {
   Workspace,
 } from '../types/studio';
 
-const STATE_TIMEOUT_MS = 15_000;
-const CREATE_TASK_TIMEOUT_MS = 30_000;
+const STATE_TIMEOUT_MS = 50_000;
+const CREATE_TASK_TIMEOUT_MS = 130_000;
 
 export class StudioApiError extends Error {
   readonly status: number | null;
@@ -83,7 +82,7 @@ function normalizeWorkspace(raw: unknown): Workspace | null {
   const sessions = rawSessions
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => {
-      const agent: Agent = item.agent === 'antigravity' ? 'antigravity' : 'codex';
+      const agent = asString(item.agent, 'unknown');
       return {
         id: asString(item.id),
         agent,
@@ -139,7 +138,7 @@ function normalizeProject(raw: unknown): Project | null {
 }
 
 export function normalizeTask(raw: unknown): Task {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || !('id' in raw) || !asString(raw.id)) {
     throw new StudioApiError('服务端返回了无效的任务数据格式', {
       kind: 'parse',
       uncertainOutcome: true,
@@ -324,13 +323,11 @@ export async function createStudioTask(body: RequestBody): Promise<Task> {
     });
 
     if (!response.ok) {
-      const { message, hasJsonError } = await readErrorMessage(response);
-      const isGatewayUncertain =
-        !hasJsonError && (response.status === 502 || response.status === 503 || response.status === 504);
+      const { message } = await readErrorMessage(response);
       throw new StudioApiError(message, {
         status: response.status,
         kind: 'http',
-        uncertainOutcome: isGatewayUncertain,
+        uncertainOutcome: response.status >= 500,
       });
     }
 

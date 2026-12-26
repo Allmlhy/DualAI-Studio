@@ -15,7 +15,7 @@ export interface Model {
 
 export interface WorkspaceSession {
   id: string;
-  agent: Agent;
+  agent: string;
   state: string;
 }
 
@@ -52,6 +52,7 @@ export interface Selection {
 export type TaskMode = 'dual' | 'solo';
 
 export interface RequestBody {
+  targets?: Pick<Workspace, 'id' | 'branch' | 'head'>[];
   projectId: string;
   mode: TaskMode;
   prompt: string;

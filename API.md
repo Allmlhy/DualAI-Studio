@@ -10,10 +10,11 @@
 type Agent = 'codex'|'antigravity'
 type Model = {id:string,label:string,isDefault:boolean,efforts:{value:string,label:string}[],defaultEffort:string}
 type Workspace = {id:string,name:string,path:string,branch:string,head:string,dirty:number|null,main:boolean,
-  sessions:{id:string,agent:Agent,state:string}[],commits:{sha:string,subject:string}[],changes:string[],error:string}
+  sessions:{id:string,agent:string,state:string}[],commits:{sha:string,subject:string}[],changes:string[],error:string}
 type Project = {id:string,name:string,workspaces:Workspace[]}
 type Selection = {model:string,effort:string} // effort 可为空字符串
-type RequestBody = {projectId:string,mode:'dual'|'solo',prompt:string,codex:Selection,antigravity:Selection}
+type RequestBody = {projectId:string,mode:'dual'|'solo',prompt:string,codex:Selection,antigravity:Selection,
+  targets?: Pick<Workspace,'id'|'branch'|'head'>[]} // 界面确认时依次记录主区、协作区，提交前复核
 type Task = RequestBody & {id:string,projectName:string,createdAt:string,status:string,message:string,sessionId:string}
 type State = {online:boolean,projects:Project[],models:Record<Agent,Model[]>,tasks:Task[],warnings:string[]}
 ```

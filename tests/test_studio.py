@@ -112,6 +112,16 @@ class StudioCase(unittest.TestCase):
             self.studio.submit(request())
         self.orca.assert_not_called()
 
+    def test_confirmed_checkout_changed(self):
+        body = request()
+        body["targets"] = [
+            {k: w[k] for k in ("id", "branch", "head")} for w in (self.main, self.worker)
+        ]
+        self.main["branch"] = "other"
+        with self.assertRaises(Conflict):
+            self.studio.submit(body)
+        self.orca.assert_not_called()
+
     def test_prompt_not_delivered(self):
         self.orca.return_value = dict(prompt=dict(outcome="failed"), outcome=dict(sessionId="s"))
         self.assertEqual(self.studio.submit(request())["status"], "unknown")

@@ -13,10 +13,20 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
+    strictPort: true,
+    cors: false,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: false,
+        target: 'http://127.0.0.1:43170',
+        changeOrigin: true,
+        bypass(req) {
+          if (req.headers.host !== '127.0.0.1:5173') return false;
+          const origin = req.headers.origin;
+          if (origin || req.method !== 'GET') {
+            if (origin !== 'http://127.0.0.1:5173') return false;
+            req.headers.origin = 'http://127.0.0.1:43170';
+          }
+        },
       },
     },
   },
