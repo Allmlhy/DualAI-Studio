@@ -63,6 +63,15 @@ class StudioCase(unittest.TestCase):
         )
         self.orca = cli.start()
         self.addCleanup(cli.stop)
+        native = patch.object(bridge, "run", return_value="gemini-4-neon-xhigh\tGemini Neon (XHigh)")
+        self.native = native.start()
+        self.addCleanup(native.stop)
+
+    def test_effort_uses_only_listed_native_ids(self):
+        selection = request()["antigravity"]
+        self.native.return_value = "gemini-4-neon-high\tGemini Neon (High)"
+        self.assertEqual(bridge.worker_flags(selection), "--model gemini-4-neon --effort xhigh")
+        self.assertEqual(bridge.worker_flags(dict(model="custom", effort="")), "--model custom")
 
     def test_dual_launch_and_history(self):
         task = self.studio.submit(request())
@@ -114,9 +123,7 @@ class StudioCase(unittest.TestCase):
 
     def test_confirmed_checkout_changed(self):
         body = request()
-        body["targets"] = [
-            {k: w[k] for k in ("id", "branch", "head")} for w in (self.main, self.worker)
-        ]
+        body["targets"] = [{k: w[k] for k in ("id", "branch", "head")} for w in (self.main, self.worker)]
         self.main["branch"] = "other"
         with self.assertRaises(Conflict):
             self.studio.submit(body)
@@ -125,6 +132,15 @@ class StudioCase(unittest.TestCase):
     def test_prompt_not_delivered(self):
         self.orca.return_value = dict(prompt=dict(outcome="failed"), outcome=dict(sessionId="s"))
         self.assertEqual(self.studio.submit(request())["status"], "unknown")
+        self.sessions["main"] = [dict(id="s", state="done")]
+        task = self.studio.state()["tasks"][0]
+        self.assertEqual((task["status"], task["sessionId"]), ("unknown", "s"))
+
+    def test_stale_launch_persisted(self):
+        task = dict(id="stale", status="starting", sessionId="", createdAt="2020-01-01T00:00:00+00:00")
+        self.studio.history.reserve(task)
+        self.studio.state()
+        self.assertEqual(self.studio.history.recent()[0]["status"], "unknown")
 
     def test_rejects_bad_request(self):
         for change in [
@@ -277,6 +293,32 @@ class BridgeCase(unittest.TestCase):
     def test_bad_cli_result(self):
         with patch.object(bridge, "run", return_value="invalid"), self.assertRaises(bridge.Unavailable):
             bridge.orca("repo", "list")
+
+    def test_unreadable_git_does_not_mask_other_workspace(self):
+        row = dict(id="main", path=".", repoId="r", hostId="local", displayName="main", isMainWorktree=True)
+        worker = dict(row, id="worker", path="worker", isMainWorktree=False)
+        replies = dict(
+            repo=dict(repos=[dict(id="r", displayName="test", kind="git")]),
+            worktree=dict(worktrees=[row, worker]),
+            agent=dict(agents=[dict(agent="codex")]),
+        )
+        for broken in [".", "worker"]:
+
+            def info(path):
+                if path == broken:
+                    raise bridge.Unavailable("Git")
+                return dict(branch="main", error=""), Path(".")
+
+            with patch.object(bridge, "orca", side_effect=lambda name, *args: replies[name]), patch.object(
+                bridge, "git_info", side_effect=info
+            ):
+                projects, _, incomplete = bridge.discover()
+            self.assertTrue(incomplete)
+            for ws in projects[0]["workspaces"]:
+                if ws["path"] == broken:
+                    self.assertIn("无法读取 Git", ws["error"])
+                else:
+                    self.assertEqual(ws["error"], "")
 
 
 if __name__ == "__main__":

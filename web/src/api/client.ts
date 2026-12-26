@@ -10,7 +10,7 @@ import type {
 } from '../types/studio';
 
 const STATE_TIMEOUT_MS = 50_000;
-const CREATE_TASK_TIMEOUT_MS = 130_000;
+const CREATE_TASK_TIMEOUT_MS = 155_000;
 
 export class StudioApiError extends Error {
   readonly status: number | null;

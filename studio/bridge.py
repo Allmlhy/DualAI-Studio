@@ -12,6 +12,12 @@ class Unavailable(Exception):
     pass
 
 
+class UnconfirmedDelivery(Unavailable):
+    def __init__(self, session_id):
+        self.session_id = session_id
+        super().__init__("已请求打开会话，但未确认任务内容送达")
+
+
 def run(args, timeout=12):
     try:
         result = subprocess.run(
@@ -123,8 +129,12 @@ def discover():
             and not w.get("isBare")
         ]
         sessions = {}
+        incomplete = bool(trees.result().get("truncated") or agents.result().get("truncated"))
         for a in agents.result()["agents"]:
             if a.get("hostId", "local") != "local" or not a.get("agent"):
+                continue
+            if not a.get("worktreeId"):
+                incomplete = True
                 continue
             sessions.setdefault(a["worktreeId"], []).append(
                 dict(id=a.get("orcaSessionId") or "", agent=a["agent"], state=a.get("state") or "unknown")
@@ -139,12 +149,33 @@ def discover():
         for project in projects.values():
             spaces = project["workspaces"]
             spaces.sort(key=lambda w: (not w["main"], w["branch"] != "ai/antigravity"))
-            base = directories[spaces[0]["id"]]
+            base = directories[spaces[0]["id"]] if spaces[0]["main"] else None
             for w in spaces[1:]:
-                if directories[w["id"]] != base:
-                    w["error"] = "工作区未共享同一 Git 目录"
-        incomplete = bool(trees.result().get("truncated") or agents.result().get("truncated"))
+                directory = directories[w["id"]]
+                if base is None or directory is None:
+                    continue
+                try:
+                    if not os.path.samefile(directory, base):
+                        w["error"] = "工作区未共享同一 Git 目录"
+                except OSError:
+                    w["error"] = "无法核实工作区 Git 目录"
         return list(projects.values()), sessions, incomplete
+
+
+def worker_flags(selection):
+    model, effort = selection["model"], selection["effort"]
+    if not effort:
+        return f"--model {model}"
+    # Orca 1.4.322 rejects split Neon Extra flags but accepts agy's native ID.
+    # Use an opaque ID only if the installed provider actually advertises it.
+    try:
+        rows = run(["agy", "models"], timeout=12).splitlines()
+    except Unavailable:
+        rows = []
+    native_id = f"{model}-{effort}"
+    if any(row.split()[0] == native_id for row in rows if row.strip()):
+        return f"--model {native_id}"
+    return f"--model {model} --effort {effort}"
 
 
 def launch(main, worker, task):
@@ -164,28 +195,26 @@ def launch(main, worker, task):
     if model["effort"]:
         argv.extend(["--effort", model["effort"]])
     if worker:
-        selection = task["antigravity"]
-        target = selection["model"]
-        if selection["effort"]:
-            target += "-" + selection["effort"]
+        flags = worker_flags(task["antigravity"])
         instructions = (
             f"你在主工作区协调双 AI 开发，请先读项目协作规则，核对双方干净且没有其他活动任务。"
             f"仅在协作区 {worker['path']} ({worker['branch']}) 按 Orca orchestration 指南"
-            f"派一次独立任务，使用 --agent antigravity --model {target}。核实回执中的模型和强度，"
+            f"派一次独立任务，使用 --agent antigravity {flags}。核实回执中的模型和强度，"
             "不可降级。你负责主实现、整合和复测。无法拆分时安排独立只读审查。"
         )
     else:
         instructions = "本次由你单独完成，不派发其他智能体。"
     prompt = (
-        instructions
-        + " 遵守项目规则，不发布、不改全局配置。默认仅本地交付。"
+        instructions + " 遵守项目规则，不发布、不改全局配置。默认仅本地交付。"
         "仅当用户已明确授权当前项目自动推送并指定目标仓库，且审查、整合及测试均通过时，"
-        "才可由主协调者依授权推送。用户本次要求不推送时禁止推送。请用中文报告结果。\n\n用户任务\n"
-        + task["prompt"]
+        "才可由主协调者依授权推送。用户本次要求不推送时禁止推送。请用中文报告结果。\n\n用户任务\n" + task["prompt"]
     )
     result = orca(*argv, "--prompt", prompt, timeout=75)
+    outcome = result.get("outcome") or {}
+    session = (outcome.get("sessionId") or result.get("orcaSessionId") or "").removeprefix(
+        "orca_session_id:"
+    )
     delivery = (result.get("prompt") or {}).get("outcome")
     if delivery and delivery not in ("journaled", "submitted", "delivered"):
-        raise Unavailable("已请求打开会话，但未确认任务内容送达")
-    outcome = result.get("outcome") or {}
-    return (outcome.get("sessionId") or result.get("orcaSessionId") or "").removeprefix("orca_session_id:")
+        raise UnconfirmedDelivery(session)
+    return session

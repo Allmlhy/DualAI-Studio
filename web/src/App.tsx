@@ -306,14 +306,14 @@ export const App: React.FC = () => {
       const createdTask = await createStudioTask(confirmation);
       prependTask(createdTask);
       setConfirmation(null);
-      const uncertain = createdTask.status === 'unknown';
       const failed = createdTask.status === 'failed';
+      const uncertain = !failed && (createdTask.status === 'unknown' || !createdTask.sessionId);
       if (!uncertain && !failed) setPrompt('');
       setReuseNotice(null);
       setFeedback({
         type: uncertain ? 'uncertain' : failed ? 'error' : 'success',
         message:
-          createdTask.message ||
+          createdTask.message || (uncertain ? '请在 Orca 核对会话，避免重复发送。' : failed ? '未成功启动任务。' : '') ||
           `已在项目「${createdTask.projectName || activeProject.name}」主工作区发起${
             createdTask.mode === 'dual' ? '双人协作' : '单人模式'
           }会话。`,

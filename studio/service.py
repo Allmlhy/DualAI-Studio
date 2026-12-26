@@ -153,13 +153,14 @@ class Studio:
     def _sync(self, tasks, sessions):
         active = {s["id"]: s["state"] for group in sessions.values() for s in group if s["id"]}
         for task in tasks:
-            if task["status"] in ("done", "failed"):
+            if task["status"] in ("done", "failed") or task.get("deliveryUnconfirmed"):
                 continue
             if not task["sessionId"]:
                 # Another process may still be waiting for its CLI receipt.
                 age = datetime.now(timezone.utc) - datetime.fromisoformat(task["createdAt"])
                 if task["status"] == "starting" and age.total_seconds() > 90:
                     task.update(status="unknown", message=UNKNOWN)
+                    self.history.save(task)
                 continue
             status = active.get(task["sessionId"], "unknown")
             if status == task["status"]:
@@ -186,9 +187,7 @@ class Studio:
             if not project:
                 raise Invalid("请选择已登记的 Git 项目")
             main, worker = targets(project, task["mode"] == "dual")
-            confirmed = [
-                {key: w[key] for key in ("id", "branch", "head")} for w in (main, worker) if w
-            ]
+            confirmed = [{key: w[key] for key in ("id", "branch", "head")} for w in (main, worker) if w]
             if "targets" in body and body["targets"] != confirmed:
                 raise Conflict("工作区、分支或提交已变化，请刷新后重新确认")
             task.update(
@@ -202,6 +201,13 @@ class Studio:
             self.history.reserve(task)
             try:
                 session = bridge.launch(main, worker, task)
+            except bridge.UnconfirmedDelivery as exc:
+                task.update(
+                    status="unknown",
+                    sessionId=exc.session_id,
+                    deliveryUnconfirmed=True,
+                    message=f"{exc}。请在 Orca 核对，避免重复发送。",
+                )
             except bridge.Unavailable as exc:
                 task.update(status="unknown", message=f"{exc}。{UNKNOWN}")
             else:
