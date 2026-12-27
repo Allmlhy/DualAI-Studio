@@ -62,11 +62,11 @@ interface ProviderMeta {
 }
 
 const PROVIDERS: ProviderMeta[] = [
-  { agent: 'codex', name: 'Codex', roleDesc: '主区 · 协调与执行' },
-  { agent: 'antigravity', name: 'Antigravity', roleDesc: '协作区 · 开发与审查' },
+  { agent: 'codex', name: 'Codex', roleDesc: 'Codex CLI · 本机登录账号' },
+  { agent: 'antigravity', name: 'Antigravity', roleDesc: 'Antigravity CLI · 本机登录账号' },
 ];
 
-const QUOTA_TIMEOUT_MS = 45_000;
+const QUOTA_TIMEOUT_MS = 65_000;
 const CLOCK_TICK_MS = 30_000;
 
 function pad2(n: number): string {
@@ -639,14 +639,14 @@ const ProviderQuotaCard: React.FC<{
                     ? '模型独立额度'
                     : hasGroups
                       ? '未归属共享组的模型'
-                      : '各模型独立额度'}
+                      : hasAccountWindows ? '共享账号额度的模型' : '各模型独立额度'}
                 </span>
               </h3>
               <span className="quota-section-count mono">{displayedModelEntries.length}</span>
             </div>
             {independentModelCount === 0 && hasAccountWindows && (
               <p className="quota-section-note">
-                未返回模型独立额度，账号共享额度请见上方窗口
+                下列模型共用上方额度，余额不可相加
               </p>
             )}
             {independentModelCount === 0 && hasGroups && (
@@ -686,14 +686,12 @@ const ProviderQuotaCard: React.FC<{
 
                     {!hasOwnWindows && (
                       <div className="quota-model-unprovided">
-                        <span className="quota-unprovided-field">
-                          <span className="quota-unprovided-key">剩余</span>
-                          <span className="quota-unprovided-val">未提供</span>
-                        </span>
-                        <span className="quota-unprovided-field">
-                          <span className="quota-unprovided-key">重置</span>
-                          <span className="quota-unprovided-val">未提供</span>
-                        </span>
+                        {hasAccountWindows ? accountWindows.map((win, i) =>
+                          <span key={i} className="quota-unprovided-field">
+                            <span className="quota-unprovided-key">{win.label} 共享</span>
+                            <strong>{formatRemainingPercent(win.remaining)}</strong>
+                          </span>
+                        ) : <span className="quota-unprovided-val">未提供独立额度</span>}
                       </div>
                     )}
                   </div>

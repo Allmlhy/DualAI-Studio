@@ -101,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": str(exc)})
         except Conflict as exc:
             self.reply(409, {"error": str(exc)})
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (ConnectionError, TimeoutError):
             pass
         except Exception:
             traceback.print_exc(file=sys.stderr)

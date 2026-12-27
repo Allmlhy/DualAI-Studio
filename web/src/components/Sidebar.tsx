@@ -2,6 +2,7 @@ import React from 'react';
 import {
   FolderGit2,
   Plus,
+  Gauge,
   GitBranch,
   History,
   LayoutDashboard,
@@ -123,6 +124,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <History size={18} className="nav-icon" />
               <span className="nav-label">任务历史</span>
               {taskCount > 0 && <span className="nav-badge">{taskCount}</span>}
+            </button>
+            <button
+              type="button"
+              aria-current={activeView === 'quotas' ? 'page' : undefined}
+              className={`nav-item${activeView === 'quotas' ? ' is-active' : ''}`}
+              onClick={() => handleNav('quotas')}
+            >
+              <Gauge size={18} className="nav-icon" />
+              <span className="nav-label">模型额度</span>
             </button>
           </div>
         </nav>

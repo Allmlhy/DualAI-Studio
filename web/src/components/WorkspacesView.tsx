@@ -10,13 +10,14 @@ import {
   GitCompare,
   Radio,
 } from 'lucide-react';
-import type { Project, Workspace } from '../types/studio';
+import type { Agent, Project, Workspace } from '../types/studio';
 import { shortSha } from '../utils/format';
 import { parseGitStatusLine, type ResolvedProjectWorkspaces } from '../utils/workspace';
 import { CopyButton } from './CopyButton';
 import { StatusBadge } from './StatusBadge';
 
 interface WorkspacesViewProps {
+  lead: Agent;
   project: Project | null;
   resolvedWorkspaces: ResolvedProjectWorkspaces;
 }
@@ -163,6 +164,7 @@ const WorkspaceDetailCard: React.FC<{
 
 export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   project,
+  lead,
   resolvedWorkspaces,
 }) => {
   if (!project) {
@@ -177,10 +179,10 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
 
   const ordered: Array<{ ws: Workspace; label: string; tone: 'codex' | 'ag' | 'neutral' }> = [];
   if (resolvedWorkspaces.mainWorkspace) {
-    ordered.push({ ws: resolvedWorkspaces.mainWorkspace, label: '主工作区', tone: 'codex' });
+    ordered.push({ ws: resolvedWorkspaces.mainWorkspace, label: '主工作区', tone: lead === 'codex' ? 'codex' : 'ag' });
   }
   if (resolvedWorkspaces.collabWorkspace) {
-    ordered.push({ ws: resolvedWorkspaces.collabWorkspace, label: '协作工作区', tone: 'ag' });
+    ordered.push({ ws: resolvedWorkspaces.collabWorkspace, label: '协作工作区', tone: lead === 'codex' ? 'ag' : 'codex' });
   }
   for (const extra of resolvedWorkspaces.extraWorkspaces) {
     ordered.push({ ws: extra, label: '附加工作区', tone: 'neutral' });

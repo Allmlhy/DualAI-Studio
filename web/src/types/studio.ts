@@ -79,7 +79,7 @@ export interface StudioState {
   warnings: string[];
 }
 
-export type NavView = 'console' | 'workspaces' | 'history';
+export type NavView = 'console' | 'workspaces' | 'history' | 'quotas';
 
 export interface StudioPreferences {
   leads: Record<string, Agent>;

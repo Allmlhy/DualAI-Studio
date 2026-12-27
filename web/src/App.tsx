@@ -1,3 +1,4 @@
+import { QuotaView } from './components/QuotaView';
 import { NewProject } from './components/NewProject';
 import './styles/projects.css';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -83,9 +84,15 @@ export const App: React.FC = () => {
   const warnings = state?.warnings ?? [];
   const isOnline = state?.online ?? false;
 
+  const [openingId, setOpeningId] = useState('');
+  const pendingProject = openingId && !projects.some(p => p.id === openingId);
+  React.useEffect(() => {
+    if (openingId && !pendingProject) setOpeningId('');
+  }, [openingId, pendingProject]);
+
   const activeProject = useMemo(
-    () => pickDefaultProject(projects, prefs.projectId),
-    [projects, prefs.projectId],
+    () => pendingProject ? null : pickDefaultProject(projects, prefs.projectId),
+    [projects, prefs.projectId, pendingProject],
   );
 
   const draftId = activeProject?.id ?? '';
@@ -202,6 +209,7 @@ export const App: React.FC = () => {
 
   const handleSelectProject = useCallback(
     (projectId: string) => {
+      setOpeningId('');
       updatePrefs((prev) => ({ ...prev, projectId }));
       setFeedback(null);
       setReuseNotice(null);
@@ -228,6 +236,7 @@ export const App: React.FC = () => {
 
   const handleReuseTask = useCallback(
     (task: Task) => {
+      setOpeningId('');
       const notes: string[] = [];
 
       const projectExists = projects.some((p) => p.id === task.projectId);
@@ -457,6 +466,7 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {pendingProject && <p role="status">项目已创建，等待 Orca 更新工作区列表。若长时间未显示，请点击刷新。</p>}
           {/* Active View */}
           {activeView === 'console' && (
             <div className="console-grid">
@@ -578,6 +588,7 @@ export const App: React.FC = () => {
 
               <div className="console-secondary">
                 <WorkspacePanel
+                  lead={lead}
                   project={activeProject}
                   resolvedWorkspaces={resolvedWorkspaces}
                   onOpenFullWorkspaces={() => setActiveView('workspaces')}
@@ -588,10 +599,13 @@ export const App: React.FC = () => {
 
           {activeView === 'workspaces' && (
             <WorkspacesView
+              lead={lead}
               project={activeProject}
               resolvedWorkspaces={resolvedWorkspaces}
             />
           )}
+
+          {activeView === 'quotas' && <QuotaView models={models} />}
 
           {activeView === 'history' && (
             <HistoryView
@@ -606,6 +620,7 @@ export const App: React.FC = () => {
       </div>
 
       {creating && <NewProject onClose={() => setCreating(false)} onCreated={async (projectId, selected) => {
+        setOpeningId(projectId);
         await refresh();
         updatePrefs(p => ({ ...p, projectId, mode: 'dual', leads: { ...p.leads, [projectId]: selected } }));
         setFeedback(null);

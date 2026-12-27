@@ -9,7 +9,7 @@ import {
   GitCommitHorizontal,
   Radio,
 } from 'lucide-react';
-import type { Project, Workspace } from '../types/studio';
+import type { Agent, Project, Workspace } from '../types/studio';
 import { shortId, shortSha } from '../utils/format';
 import { isBusyStatus } from '../utils/status';
 import { parseGitStatusLine, type ResolvedProjectWorkspaces } from '../utils/workspace';
@@ -17,6 +17,7 @@ import { CopyButton } from './CopyButton';
 import { StatusBadge } from './StatusBadge';
 
 interface WorkspacePanelProps {
+  lead: Agent;
   project: Project | null;
   resolvedWorkspaces: ResolvedProjectWorkspaces;
   onOpenFullWorkspaces: () => void;
@@ -24,6 +25,7 @@ interface WorkspacePanelProps {
 
 export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
   project,
+  lead,
   resolvedWorkspaces,
   onOpenFullWorkspaces,
 }) => {
@@ -101,7 +103,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = ({
               title={`${ws.name} (${ws.branch || 'detached'})`}
             >
               <span
-                className={`ws-role-dot ${ws.main ? 'is-codex' : isCollabPrimary ? 'is-ag' : 'is-neutral'}`}
+                className={`ws-role-dot ${ws.main || isCollabPrimary ? (ws.main === (lead === 'codex') ? 'is-codex' : 'is-ag') : 'is-neutral'}`}
                 aria-hidden="true"
               />
               <span className="ws-tab-label">{ws.main ? '主区' : isCollabPrimary ? '协作区' : ws.name}</span>

@@ -134,7 +134,7 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
                 <div className="confirm-kv">
                   <span className="confirm-k">主工作区</span>
                   <span className="confirm-v">
-                    <span className="mono branch-inline is-codex">
+                    <span className={`mono branch-inline is-${lead === 'codex' ? 'codex' : 'ag'}`}>
                       {resolvedWorkspaces.mainWorkspace.branch || 'main'}
                     </span>
                     <span className="mono muted-sha">
@@ -150,7 +150,7 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
                 <div className="confirm-kv">
                   <span className="confirm-k">协作工作区</span>
                   <span className="confirm-v">
-                    <span className="mono branch-inline is-ag">
+                    <span className={`mono branch-inline is-${lead === 'codex' ? 'ag' : 'codex'}`}>
                       {resolvedWorkspaces.collabWorkspace.branch || resolvedWorkspaces.collabWorkspace.name}
                     </span>
                     <span className="mono muted-sha">

@@ -21,6 +21,7 @@ const VIEW_LABELS: Record<NavView, string> = {
   console: '工作台',
   workspaces: '工作区与 Git',
   history: '任务历史',
+  quotas: '模型额度',
 };
 
 export const TopBar: React.FC<TopBarProps> = ({
