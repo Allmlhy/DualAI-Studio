@@ -32,7 +32,7 @@ export function resolveProjectWorkspaces(project: Project | null): ResolvedProje
   const mainWorkspace = project.workspaces.find((w) => w.main) ?? null;
   const nonMain = project.workspaces.filter((w) => !w.main);
 
-  const collabWorkspace = nonMain.find((w) => w.branch === 'ai/antigravity') ?? null;
+  const collabWorkspace = nonMain.find((w) => ['ai/antigravity', 'ai/partner'].includes(w.branch)) ?? null;
 
   const extraWorkspaces = nonMain.filter((w) => w !== collabWorkspace);
 
@@ -54,7 +54,7 @@ export function resolveProjectWorkspaces(project: Project | null): ResolvedProje
 /**
  * Priority:
  * 1) Persisted preferredProjectId if still registered
- * 2) Project with both main & ai/antigravity collaborator workspace
+ * 2) Project with both main & dedicated collaborator workspace
  * 3) Project with a main workspace
  * 4) First registered project
  */

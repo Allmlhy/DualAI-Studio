@@ -39,6 +39,7 @@ export interface Workspace {
 }
 
 export interface Project {
+  fixedLead?: Agent;
   id: string;
   name: string;
   workspaces: Workspace[];
@@ -52,6 +53,7 @@ export interface Selection {
 export type TaskMode = 'dual' | 'solo';
 
 export interface RequestBody {
+  lead: Agent;
   targets?: Pick<Workspace, 'id' | 'branch' | 'head'>[];
   projectId: string;
   mode: TaskMode;
@@ -80,6 +82,7 @@ export interface StudioState {
 export type NavView = 'console' | 'workspaces' | 'history';
 
 export interface StudioPreferences {
+  leads: Record<string, Agent>;
   projectId: string;
   mode: TaskMode;
   codex: Selection;

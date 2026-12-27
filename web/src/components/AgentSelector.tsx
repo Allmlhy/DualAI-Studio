@@ -1,3 +1,4 @@
+import { roles, agentName } from '../utils/roles';
 import React from 'react';
 import { SquareTerminal, Orbit } from 'lucide-react';
 import type { Agent, Model, Selection, TaskMode } from '../types/studio';
@@ -5,6 +6,7 @@ import type { AgentStatusSummary } from '../utils/workspace';
 import { StatusBadge } from './StatusBadge';
 
 interface AgentSelectorProps {
+  lead: Agent;
   mode: TaskMode;
   models: Record<Agent, Model[]>;
   codexSelection: Selection;
@@ -133,6 +135,7 @@ const AgentModelCard: React.FC<AgentCardProps> = ({
 
 export const AgentSelector: React.FC<AgentSelectorProps> = ({
   mode,
+  lead,
   models,
   codexSelection,
   antigravitySelection,
@@ -143,29 +146,20 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({
 }) => {
   return (
     <div className="agent-selector-grid">
-      <AgentModelCard
-        agent="codex"
-        title="Codex"
-        roleDesc="主区 · 协调与执行"
-        models={models.codex}
-        selection={codexSelection}
-        statusSummary={codexStatus}
-        skipped={false}
-        disabled={disabled}
-        onChange={(next) => onChangeSelection('codex', next)}
-      />
-
-      <AgentModelCard
-        agent="antigravity"
-        title="Antigravity"
-        roleDesc="协作区 · 开发与审查"
-        models={models.antigravity}
-        selection={antigravitySelection}
-        statusSummary={antigravityStatus}
-        skipped={mode === 'solo'}
-        disabled={disabled}
-        onChange={(next) => onChangeSelection('antigravity', next)}
-      />
+      {roles(lead).map(agent => (
+        <AgentModelCard
+          key={agent}
+          agent={agent}
+          title={agentName[agent]}
+          roleDesc={agent === lead ? '主区 · 协调与执行' : '协作区 · 开发与审查'}
+          models={models[agent]}
+          selection={agent === 'codex' ? codexSelection : antigravitySelection}
+          statusSummary={agent === 'codex' ? codexStatus : antigravityStatus}
+          skipped={mode === 'solo' && agent !== lead}
+          disabled={disabled}
+          onChange={(next) => onChangeSelection(agent, next)}
+        />
+      ))}
     </div>
   );
 };

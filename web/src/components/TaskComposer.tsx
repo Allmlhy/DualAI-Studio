@@ -1,3 +1,5 @@
+import { ArrowLeftRight } from 'lucide-react';
+import { agentName, partner } from '../utils/roles';
 import React from 'react';
 import {
   AlertCircle,
@@ -39,6 +41,8 @@ export interface SubmitFeedback {
 }
 
 interface TaskComposerProps {
+  lead: Agent;
+  onLead: (lead: Agent) => void;
   online: boolean;
   activeProject: Project | null;
   resolvedWorkspaces: ResolvedProjectWorkspaces;
@@ -69,6 +73,8 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
   resolvedWorkspaces,
   mode,
   onChangeMode,
+  lead,
+  onLead,
   models,
   codexSelection,
   antigravitySelection,
@@ -93,7 +99,6 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
 
   const hasCodexModel = Boolean(codexSelection.model && models.codex.some((m) => m.id === codexSelection.model));
   const hasAgModel =
-    mode === 'solo' ||
     Boolean(
       antigravitySelection.model &&
         models.antigravity.some((m) => m.id === antigravitySelection.model),
@@ -108,9 +113,9 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
     blockReason = '当前项目缺少主工作区';
   } else if (mode === 'dual' && !resolvedWorkspaces.canDual) {
     blockReason = '双人模式需要协作工作区，请切换单人模式';
-  } else if (!hasCodexModel) {
+  } else if ((mode === 'dual' || lead === 'codex') && !hasCodexModel) {
     blockReason = '未检测到可用 Codex 模型';
-  } else if (!hasAgModel) {
+  } else if ((mode === 'dual' || lead === 'antigravity') && !hasAgModel) {
     blockReason = '未检测到可用 Antigravity 模型';
   } else if (isOverLimit) {
     blockReason = `超出字数上限（最多 ${PROMPT_MAX_LENGTH} 字）`;
@@ -146,8 +151,8 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             onClick={() => onChangeMode('dual')}
             title={
               resolvedWorkspaces.canDual
-                ? '主区 Codex 启动并按规则向协作区派发 Antigravity'
-                  : '请先在 Orca 登记 ai/antigravity 协作分支'
+                ? '由主区智能体按项目规则派发协作任务'
+                  : '请先在 Orca 登记 ai/partner 或 ai/antigravity 协作分支'
             }
           >
             <Users size={13} />
@@ -161,7 +166,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             className={`mode-btn${mode === 'solo' ? ' is-active is-solo' : ''}`}
             disabled={!resolvedWorkspaces.canSolo || isSubmitting}
             onClick={() => onChangeMode('solo')}
-            title="仅在主工作区启动 Codex 会话，忽略 Antigravity"
+            title="只启动主区智能体"
           >
             <User size={13} />
             <span>单人模式</span>
@@ -169,8 +174,15 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
         </div>
       </div>
 
-      {/* Model & Effort selector row */}
+      <div className="lead-row">
+        <span>主区 <b>{agentName[lead]}</b>{mode === 'dual' && <>　·　协作区 <b>{agentName[partner(lead)]}</b></>}</span>
+        {activeProject?.fixedLead ? <small>项目规则固定主区</small> :
+          <button type="button" disabled={!activeProject || isSubmitting} onClick={() => onLead(partner(lead))}>
+            <ArrowLeftRight size={14} />{mode === 'dual' ? '互换角色' : '切换主区'}
+          </button>}
+      </div>
       <AgentSelector
+        lead={lead}
         mode={mode}
         models={models}
         codexSelection={codexSelection}
@@ -225,8 +237,8 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
           rows={4}
           placeholder={
             mode === 'dual'
-              ? '描述要完成的工作和验收要求，Codex 会按项目规则分配任务。'
-              : '描述要交给 Codex 单独完成的工作和验收要求。'
+              ? '描述要完成的工作和验收要求，主区智能体会按项目规则分配任务。'
+              : '描述要交给主区智能体 单独完成的工作和验收要求。'
           }
         />
 
@@ -279,7 +291,7 @@ export const TaskComposer: React.FC<TaskComposerProps> = ({
             {resolvedWorkspaces.headAligned === null ? '待核对' : resolvedWorkspaces.headAligned ? '提交一致' : '提交不同'}
           </span>
         </>}
-        {!resolvedWorkspaces.canDual && resolvedWorkspaces.canSolo && <span>未登记 ai/antigravity 分支</span>}
+        {!resolvedWorkspaces.canDual && resolvedWorkspaces.canSolo && <span>未登记 ai/partner 或 ai/antigravity 分支</span>}
       </div>
       {feedback && (
         <div

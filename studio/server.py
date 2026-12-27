@@ -80,6 +80,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"app": "DualAI Studio"})
         if not post and path == "/api/state":
             return self.reply(200, self.server.studio.state(refresh=query == "refresh=1"))
+        if not post and path == "/api/quotas":
+            return self.reply(200, self.server.studio.quotas.get(refresh=query == "refresh=1"))
+        if post and path == "/api/projects":
+            return self.reply(201, self.server.studio.create_project(self.read_body()))
         if post and path == "/api/tasks":
             return self.reply(201, self.server.studio.submit(self.read_body()))
         if not post and not api:

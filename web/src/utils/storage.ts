@@ -3,6 +3,7 @@ import type { StudioPreferences } from '../types/studio';
 const STORAGE_KEY = 'dualai.studio.preferences.v1';
 
 const DEFAULT_PREFERENCES: StudioPreferences = {
+  leads: {},
   projectId: '',
   mode: 'dual',
   codex: { model: '', effort: '' },
@@ -17,6 +18,7 @@ export function loadPreferences(): StudioPreferences {
     if (!parsed || typeof parsed !== 'object') return DEFAULT_PREFERENCES;
 
     return {
+      leads: parsed.leads && typeof parsed.leads === 'object' ? parsed.leads : {},
       projectId: typeof parsed.projectId === 'string' ? parsed.projectId : '',
       mode: parsed.mode === 'solo' ? 'solo' : 'dual',
       codex: {

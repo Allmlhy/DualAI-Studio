@@ -133,6 +133,7 @@ function normalizeProject(raw: unknown): Project | null {
   return {
     id: id || name,
     name,
+    fixedLead: obj.fixedLead === 'codex' ? 'codex' : undefined,
     workspaces,
   };
 }
@@ -149,6 +150,7 @@ export function normalizeTask(raw: unknown): Task {
     id: asString(obj.id),
     projectId: asString(obj.projectId),
     projectName: asString(obj.projectName),
+    lead: obj.lead === 'antigravity' ? 'antigravity' : 'codex',
     mode: obj.mode === 'solo' ? 'solo' : 'dual',
     prompt: asString(obj.prompt),
     codex: normalizeSelection(obj.codex),
@@ -364,6 +366,27 @@ export async function createStudioTask(body: RequestBody): Promise<Task> {
         uncertainOutcome: true,
       },
     );
+  } finally {
+    timed.cleanup();
+  }
+}
+
+export async function createProject(name: string): Promise<string> {
+  const timed = createTimedSignal(150000);
+  try {
+    const response = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+      signal: timed.signal,
+    });
+    if (!response.ok) throw new StudioApiError((await readErrorMessage(response)).message, { kind: 'http' });
+    const id = asString((await response.json()).projectId);
+    if (!id) throw new Error();
+    return id;
+  } catch (err) {
+    if (err instanceof StudioApiError) throw err;
+    throw new Error('无法确认创建结果，请刷新项目列表并检查本机目录，避免重复创建。');
   } finally {
     timed.cleanup();
   }

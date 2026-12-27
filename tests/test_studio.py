@@ -68,6 +68,30 @@ class StudioCase(unittest.TestCase):
         self.native = native.start()
         self.addCleanup(native.stop)
 
+    def test_reverse_roles(self):
+        self.worker["branch"] = "ai/partner"
+        task = self.studio.submit(dict(request(), lead="antigravity"))
+        self.assertEqual(task["lead"], "antigravity")
+        args = self.orca.call_args.args
+        self.assertEqual(args[args.index("--agent")+1], "antigravity")
+        self.assertEqual(args[args.index("--model")+1], "gemini-4-neon-xhigh")
+        self.assertIn("--agent codex --model one --effort high", args[-1])
+        self.assertIn("ai/partner", args[-1])
+        self.assertEqual(self.studio.history.recent()[0]["lead"], "antigravity")
+
+    def test_solo_anti(self):
+        task = self.studio.submit(dict(request("solo"), lead="antigravity", codex=None))
+        self.assertFalse(task["codex"]["model"])
+        self.assertNotIn("--agent codex", self.orca.call_args.args[-1])
+
+    def test_locked_project_and_invalid_agent(self):
+        self.project["fixedLead"] = "codex"
+        with self.assertRaises(Conflict):
+            self.studio.submit(dict(request(), lead="antigravity"))
+        with self.assertRaises(Invalid):
+            self.studio.submit(dict(request(), lead="other"))
+        self.orca.assert_not_called()
+
     def test_effort_uses_only_listed_native_ids(self):
         selection = request()["antigravity"]
         self.native.return_value = "gemini-4-neon-high\tGemini Neon (High)"

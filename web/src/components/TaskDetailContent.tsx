@@ -1,3 +1,4 @@
+import { roles, agentName } from '../utils/roles';
 import React from 'react';
 import {
   Clock,
@@ -111,48 +112,18 @@ export const TaskDetailContent: React.FC<TaskDetailContentProps> = ({
 
       {/* Model Config */}
       <div className="detail-models-row">
-        <div className="detail-model-chip is-codex">
-          <div className="detail-model-head">
-            <Cpu size={12} />
-            <span>Codex</span>
-            {!codexInfo.isAvailable && task.codex.model && (
-              <span className="retired-tag" title="该模型当前未出现在本机可用列表">
-                当前未列示
-              </span>
-            )}
-          </div>
-          <div className="detail-model-name">{codexInfo.modelLabel}</div>
-          <div className="detail-model-sub mono">
-            {task.codex.model || '—'}
-            {codexInfo.effortLabel ? ` · ${codexInfo.effortLabel}` : ''}
-          </div>
-        </div>
-
-        <div className={`detail-model-chip ${task.mode === 'dual' ? 'is-ag' : 'is-muted'}`}>
-          <div className="detail-model-head">
-            <Sparkles size={12} />
-            <span>Antigravity</span>
-            {task.mode === 'dual' && !agInfo.isAvailable && task.antigravity.model && (
-              <span className="retired-tag" title="该模型当前未出现在本机可用列表">
-                当前未列示
-              </span>
-            )}
-          </div>
-          {task.mode === 'dual' ? (
-            <>
-              <div className="detail-model-name">{agInfo.modelLabel}</div>
-              <div className="detail-model-sub mono">
-                {task.antigravity.model || '—'}
-                {agInfo.effortLabel ? ` · ${agInfo.effortLabel}` : ''}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="detail-model-name">未启用</div>
-              <div className="detail-model-sub">单人模式忽略协作模型</div>
-            </>
-          )}
-        </div>
+        {roles(task.lead).filter(a => task.mode === 'dual' || a === task.lead).map(a => {
+          const info = a === 'codex' ? codexInfo : agInfo;
+          return <div key={a} className={`detail-model-chip is-${a === 'codex' ? 'codex' : 'ag'}`}>
+            <div className="detail-model-head">
+              {a === 'codex' ? <Cpu size={12} /> : <Sparkles size={12} />}
+              <span>{agentName[a]} · {a === task.lead ? '主区' : '协作区'}</span>
+              {!info.isAvailable && task[a].model && <span className="retired-tag">当前未列示</span>}
+            </div>
+            <div className="detail-model-name">{info.modelLabel}</div>
+            <div className="detail-model-sub mono">{task[a].model} {info.effortLabel}</div>
+          </div>;
+        })}
       </div>
 
       {/* Status message if present */}

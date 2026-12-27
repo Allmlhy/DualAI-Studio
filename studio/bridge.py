@@ -191,6 +191,8 @@ def discover(registry=None):
         for project in projects.values():
             spaces = project["workspaces"]
             spaces.sort(key=lambda w: (not w["main"], w["branch"] != "ai/antigravity"))
+            if spaces[0]["main"] and Path(spaces[0]["path"]) == Path("H:/OrcaProjects/DualAI"):
+                project["fixedLead"] = "codex"
             base = directories[spaces[0]["id"]] if spaces[0]["main"] else None
             for w in spaces[1:]:
                 directory = directories[w["id"]]
@@ -204,10 +206,12 @@ def discover(registry=None):
         return list(projects.values()), sessions, incomplete
 
 
-def worker_flags(selection):
+def model_args(agent, selection):
     model, effort = selection["model"], selection["effort"]
     if not effort:
-        return f"--model {model}"
+        return ["--model", model]
+    if agent == "codex":
+        return ["--model", model, "--effort", effort]
     # Orca 1.4.322 rejects split Neon Extra flags but accepts agy's native ID.
     # Use an opaque ID only if the installed provider actually advertises it.
     try:
@@ -216,32 +220,25 @@ def worker_flags(selection):
         rows = []
     native_id = f"{model}-{effort}"
     if any(row.split()[0] == native_id for row in rows if row.strip()):
-        return f"--model {native_id}"
-    return f"--model {model} --effort {effort}"
+        return ["--model", native_id]
+    return ["--model", model, "--effort", effort]
+
+
+def worker_flags(selection, agent="antigravity"):
+    return " ".join(model_args(agent, selection))
 
 
 def launch(main, worker, task):
-    model = task["codex"]
-    argv = [
-        "agent",
-        "launch",
-        "--agent",
-        "codex",
-        "--surface",
-        "chat",
-        "--worktree",
-        "id:" + main["id"],
-        "--model",
-        model["model"],
-    ]
-    if model["effort"]:
-        argv.extend(["--effort", model["effort"]])
+    lead = task["lead"]
+    argv = ["agent", "launch", "--agent", lead, "--surface", "chat", "--worktree", "id:" + main["id"],
+            *model_args(lead, task[lead])]
     if worker:
-        flags = worker_flags(task["antigravity"])
+        other = next(a for a in AGENTS if a != lead)
+        flags = worker_flags(task[other], other)
         instructions = (
             f"你在主工作区协调双 AI 开发，请先读项目协作规则，核对双方干净且没有其他活动任务。"
             f"仅在协作区 {worker['path']} ({worker['branch']}) 按 Orca orchestration 指南"
-            f"派一次独立任务，使用 --agent antigravity {flags}。核实回执中的模型和强度，"
+            f"派一次独立任务，使用 --agent {other} {flags}。核实回执中的模型和强度，"
             "不可降级。你负责主实现、整合和复测。无法拆分时安排独立只读审查。"
         )
     else:

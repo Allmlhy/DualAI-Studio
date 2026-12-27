@@ -1,3 +1,5 @@
+import { NewProject } from './components/NewProject';
+import './styles/projects.css';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -87,6 +89,8 @@ export const App: React.FC = () => {
   );
 
   const draftId = activeProject?.id ?? '';
+  const [creating, setCreating] = useState(false);
+  const lead = activeProject?.fixedLead ?? (prefs.leads[draftId] === 'antigravity' ? 'antigravity' : 'codex');
   const prompt = drafts[draftId] ?? '';
   const setPrompt = (value: string) => setDrafts(prev => ({ ...prev, [draftId]: value }));
 
@@ -153,10 +157,10 @@ export const App: React.FC = () => {
   // Surface a helpful notice if persisted model preference is no longer listed by /api/state
   const fallbackNoticeKey = useMemo(() => {
     const parts: string[] = [];
-    if (models.codex.length > 0 && resolvedCodex.fellBackFrom) {
+    if ((effectiveMode === 'dual' || lead === 'codex') && models.codex.length > 0 && resolvedCodex.fellBackFrom) {
       parts.push(`Codex(${resolvedCodex.fellBackFrom})`);
     }
-    if (effectiveMode === 'dual' && models.antigravity.length > 0 && resolvedAntigravity.fellBackFrom) {
+    if ((effectiveMode === 'dual' || lead === 'antigravity') && models.antigravity.length > 0 && resolvedAntigravity.fellBackFrom) {
       parts.push(`Antigravity(${resolvedAntigravity.fellBackFrom})`);
     }
     return parts.join('|');
@@ -166,16 +170,17 @@ export const App: React.FC = () => {
     resolvedCodex.fellBackFrom,
     resolvedAntigravity.fellBackFrom,
     effectiveMode,
+    lead,
   ]);
 
   const effectiveNotice = useMemo(() => {
     if (reuseNotice) return reuseNotice;
     if (fallbackNoticeKey && fallbackNoticeKey !== dismissedFallbackKey) {
       const items: string[] = [];
-      if (models.codex.length > 0 && resolvedCodex.fellBackFrom) {
+      if ((effectiveMode === 'dual' || lead === 'codex') && models.codex.length > 0 && resolvedCodex.fellBackFrom) {
         items.push(`Codex 模型 ${resolvedCodex.fellBackFrom}`);
       }
-      if (effectiveMode === 'dual' && models.antigravity.length > 0 && resolvedAntigravity.fellBackFrom) {
+      if ((effectiveMode === 'dual' || lead === 'antigravity') && models.antigravity.length > 0 && resolvedAntigravity.fellBackFrom) {
         items.push(`Antigravity 模型 ${resolvedAntigravity.fellBackFrom}`);
       }
       if (items.length > 0) {
@@ -192,6 +197,7 @@ export const App: React.FC = () => {
     resolvedCodex.fellBackFrom,
     resolvedAntigravity.fellBackFrom,
     effectiveMode,
+    lead,
   ]);
 
   const handleSelectProject = useCallback(
@@ -240,13 +246,16 @@ export const App: React.FC = () => {
         notes.push('目标项目当前缺少协作工作区，已自动切换为单人模式');
       }
 
-      const nextCodexResolved = resolveModelSelection(models.codex, task.codex);
-      if (nextCodexResolved.fellBackFrom) {
+      const nextLead = targetProject?.fixedLead ?? task.lead;
+      if (nextLead !== task.lead) notes.push('按目标项目规则，主区已改为 Codex');
+      const nextCodexResolved = nextMode === 'dual' || nextLead === 'codex'
+        ? resolveModelSelection(models.codex, task.codex) : null;
+      if (nextCodexResolved?.fellBackFrom) {
         notes.push(`原 Codex 模型 ${nextCodexResolved.fellBackFrom} 当前不可用，已回退为可用模型`);
       }
 
       const nextAgResolved =
-        nextMode === 'dual'
+        nextMode === 'dual' || nextLead === 'antigravity'
           ? resolveModelSelection(models.antigravity, task.antigravity)
           : null;
       if (nextAgResolved?.fellBackFrom) {
@@ -257,8 +266,9 @@ export const App: React.FC = () => {
 
       updatePrefs((prev) => ({
         projectId: projectExists ? task.projectId : prev.projectId,
+        leads: { ...prev.leads, [targetProject?.id ?? '']: nextLead },
         mode: nextMode,
-        codex: nextCodexResolved.model ? nextCodexResolved.selection : prev.codex,
+        codex: nextCodexResolved?.model ? nextCodexResolved.selection : prev.codex,
         antigravity:
           nextAgResolved && nextAgResolved.model ? nextAgResolved.selection : prev.antigravity,
       }));
@@ -281,14 +291,15 @@ export const App: React.FC = () => {
 
   const draft: RequestBody | null = activeProject && isOnline && !fetchError ? {
       projectId: activeProject.id,
+      lead,
       mode: effectiveMode,
       prompt: prompt.trim(),
       targets: activeProject.workspaces
         .filter(w => w.main || (effectiveMode === 'dual' && w === resolvedWorkspaces.collabWorkspace))
         .map(({ id, branch, head }) => ({ id, branch, head })),
-      codex: resolvedCodex.selection,
+      codex: effectiveMode === 'solo' && lead !== 'codex' ? { model: '', effort: '' } : resolvedCodex.selection,
       antigravity:
-        effectiveMode === 'solo'
+        effectiveMode === 'solo' && lead !== 'antigravity'
           ? { model: '', effort: '' }
           : resolvedAntigravity.selection,
     } : null;
@@ -353,6 +364,7 @@ export const App: React.FC = () => {
   return (
     <div className="studio-shell">
       <Sidebar
+        onNew={() => setCreating(true)}
         activeView={activeView}
         onSelectView={setActiveView}
         projects={projects}
@@ -450,6 +462,8 @@ export const App: React.FC = () => {
             <div className="console-grid">
               <div className="console-primary">
                 <TaskComposer
+                  lead={lead}
+                  onLead={value => updatePrefs(p => ({ ...p, leads: { ...p.leads, [draftId]: value } }))}
                   online={isOnline && !fetchError}
                   activeProject={activeProject}
                   resolvedWorkspaces={resolvedWorkspaces}
@@ -591,9 +605,17 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Secondary Confirmation Modal */}
+      {creating && <NewProject onClose={() => setCreating(false)} onCreated={async (projectId, selected) => {
+        await refresh();
+        updatePrefs(p => ({ ...p, projectId, mode: 'dual', leads: { ...p.leads, [projectId]: selected } }));
+        setFeedback(null);
+        setReuseNotice(null);
+        setActiveView('console');
+        setCreating(false);
+      }} />}
       {activeProject && (
         <ConfirmSendModal
+          lead={lead}
           isOpen={Boolean(confirmation)}
           project={activeProject}
           resolvedWorkspaces={resolvedWorkspaces}

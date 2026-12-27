@@ -1,3 +1,4 @@
+import { roles, agentName, partner } from '../utils/roles';
 import React from 'react';
 import { useModal } from '../hooks/useModal';
 import {
@@ -19,6 +20,7 @@ interface ConfirmSendModalProps {
   project: Project;
   resolvedWorkspaces: ResolvedProjectWorkspaces;
   mode: TaskMode;
+  lead: Agent;
   prompt: string;
   models: Record<Agent, Model[]>;
   codexSelection: Selection;
@@ -33,6 +35,7 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
   project,
   resolvedWorkspaces,
   mode,
+  lead,
   prompt,
   models,
   codexSelection,
@@ -169,40 +172,19 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
               <span>智能体模型与强度</span>
             </div>
             <div className="confirm-models-grid">
-              <div className="confirm-model-tile is-codex">
-                <div className="tile-head">
-                  <Cpu size={13} />
-                  <span>Codex（主区启动）</span>
-                </div>
-                <div className="tile-model">{codexInfo.modelLabel}</div>
-                <div className="tile-sub mono">
-                  {codexSelection.model}
-                  {codexInfo.effortLabel ? ` · 强度：${codexInfo.effortLabel}` : ' · 默认强度'}
-                </div>
-              </div>
-
-              {mode === 'dual' ? (
-                <div className="confirm-model-tile is-ag">
+              {roles(lead).filter(a => mode === 'dual' || a === lead).map(a => {
+                const info = a === 'codex' ? codexInfo : agInfo;
+                return <div key={a} className={`confirm-model-tile is-${a === 'codex' ? 'codex' : 'ag'}`}>
                   <div className="tile-head">
-                    <Sparkles size={13} />
-                    <span>Antigravity（写入派单）</span>
+                    {a === 'codex' ? <Cpu size={13} /> : <Sparkles size={13} />}
+                    <span>{agentName[a]}（{a === lead ? '主区启动' : '协作区派单'}）</span>
                   </div>
-                  <div className="tile-model">{agInfo.modelLabel}</div>
+                  <div className="tile-model">{info.modelLabel}</div>
                   <div className="tile-sub mono">
-                    {antigravitySelection.model}
-                    {agInfo.effortLabel ? ` · 强度：${agInfo.effortLabel}` : ' · 默认强度'}
+                    {a === 'codex' ? codexSelection.model : antigravitySelection.model} · {info.effortLabel || '默认强度'}
                   </div>
-                </div>
-              ) : (
-                <div className="confirm-model-tile is-disabled">
-                  <div className="tile-head">
-                    <Sparkles size={13} />
-                    <span>Antigravity</span>
-                  </div>
-                  <div className="tile-model">单人模式不启用</div>
-                  <div className="tile-sub">本次请求仅向主区启动 Codex 会话</div>
-                </div>
-              )}
+                </div>;
+              })}
             </div>
           </div>
 
@@ -227,9 +209,9 @@ export const ConfirmSendModal: React.FC<ConfirmSendModalProps> = ({
             <div>
               <div className="alert-title">执行权限与费用确认</div>
               <p className="alert-desc">
-                确认后将在本机主工作区启动新的 Codex 会话
+                确认后将在本机主工作区启动新的 {agentName[lead]} 会话
                 {mode === 'dual'
-                  ? '，并由 Codex 按提示词与项目规则向协作区派发 Antigravity'
+                  ? `，并由 ${agentName[lead]} 按提示词与项目规则向协作区派发 ${agentName[partner(lead)]}`
                   : ''}
                 。智能体将拥有对应工作区的文件读写及本机命令执行权限，调用所选模型将消耗对应账号额度或产生费用。
                 已授权自动推送的项目可在验收后推送。要保留本地成果，请在任务中注明“这次不推送”。

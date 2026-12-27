@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   FolderGit2,
+  Plus,
   GitBranch,
   History,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import { aggregateProjectStatus, resolveProjectWorkspaces } from '../utils/works
 import { BrandLogo } from './BrandLogo';
 
 interface SidebarProps {
+  onNew: () => void;
   activeView: NavView;
   onSelectView: (view: NavView) => void;
   projects: Project[];
@@ -31,6 +33,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
+  onNew,
   projects,
   activeProjectId,
   onSelectProject,
@@ -127,7 +130,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="sidebar-section sidebar-projects">
           <div className="sidebar-section-header">
             <span className="sidebar-section-label">本机项目</span>
-            <span className="sidebar-count">{projects.length}</span>
+            <button className="new-project-btn" onClick={() => { onCloseMobile(); onNew(); }}>
+              <Plus size={13} />新建项目
+            </button>
           </div>
 
           <div className="project-list" role="listbox" aria-label="选择本机 Git 项目">
@@ -142,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <FolderGit2 size={18} className="sidebar-empty-icon" />
                 <p className="sidebar-empty-title">暂无已登记项目</p>
                 <p className="sidebar-empty-desc">
-                  仅显示 Orca 中已登记的本机 Git 项目。请在 Orca 打开或登记项目后刷新。
+                  点击上方「新建项目」，或在 Orca 登记已有 Git 项目。
                 </p>
               </div>
             ) : (

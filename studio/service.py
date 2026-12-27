@@ -8,7 +8,7 @@ from threading import Lock
 import time
 from uuid import uuid4
 
-from . import bridge
+from . import bridge, projects, quotas
 
 
 class Invalid(Exception):
@@ -61,8 +61,11 @@ def validate(body, models):
     if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 3000 or "\0" in prompt:
         raise Invalid("任务内容应为 1 至 3000 字")
     task = dict(mode=body["mode"], prompt=prompt.strip(), projectId=body.get("projectId"))
+    task["lead"] = body.get("lead", "codex")
+    if task["lead"] not in bridge.AGENTS:
+        raise Invalid("请选择主区智能体")
     for agent in bridge.AGENTS:
-        if agent == "antigravity" and task["mode"] == "solo":
+        if agent != task["lead"] and task["mode"] == "solo":
             task[agent] = dict(model="", effort="")
             continue
         choice = body.get(agent)
@@ -83,10 +86,10 @@ def targets(project, dual):
     main, worker = primary[0], None
     if dual:
         worker = next(
-            (w for w in project["workspaces"] if not w["main"] and w["branch"] == "ai/antigravity"), None
+            (w for w in project["workspaces"] if not w["main"] and w["branch"] in ("ai/antigravity", "ai/partner")), None
         )
         if not worker:
-            raise Conflict("请先在 Orca 登记 ai/antigravity 协作分支，或选择单人模式")
+            raise Conflict("请先在 Orca 登记 ai/partner 或 ai/antigravity 协作分支，或选择单人模式")
     for w in (main, worker):
         if not w:
             continue
@@ -119,6 +122,7 @@ UNKNOWN = "暂时无法确认会话，请在 Orca 核对，避免重复发送。
 class Studio:
     def __init__(self, database):
         self.history = History(database)
+        self.quotas = quotas.Quotas()
         self.launching = Lock()
         self.checking = Lock()
         self.cached = None
@@ -192,6 +196,22 @@ class Studio:
             }.get(status, UNKNOWN)
             self.history.save(task)
 
+    def create_project(self, body):
+        if not isinstance(body, dict) or not projects.valid_name(body.get("name")):
+            raise Invalid("项目名请用 1–60 个中文、字母、数字、空格、点、下划线或短横线，避开保留名和首尾空格或点。")
+        if not self.launching.acquire(blocking=False):
+            raise Conflict("正在处理另一个请求，请稍后再试")
+        try:
+            try:
+                return projects.create(body["name"])
+            except projects.ProjectError as exc:
+                raise Conflict(str(exc)) from None
+        finally:
+            with self.checking:
+                self.registry.clear()
+                self.expires = 0
+            self.launching.release()
+
     def submit(self, body):
         if not self.launching.acquire(blocking=False):
             raise Conflict("正在启动会话，请勿重复发送")
@@ -203,6 +223,8 @@ class Studio:
             project = next((p for p in state["projects"] if p["id"] == task["projectId"]), None)
             if not project:
                 raise Invalid("请选择已登记的 Git 项目")
+            if project.get("fixedLead", task["lead"]) != task["lead"]:
+                raise Conflict("项目规则指定由 Codex 负责主区")
             main, worker = targets(project, task["mode"] == "dual")
             confirmed = [{key: w[key] for key in ("id", "branch", "head")} for w in (main, worker) if w]
             if "targets" in body and body["targets"] != confirmed:
